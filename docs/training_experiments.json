@@ -1,0 +1,199 @@
+{
+  "selection": "validation only; test not accessed during experiment selection",
+  "threshold": 0.6,
+  "records": [
+    {
+      "task": "classification",
+      "candidate": "LightGBM-0",
+      "params": {
+        "n_estimators": 242,
+        "learning_rate": 0.1540738920567998,
+        "num_leaves": 79,
+        "max_depth": 7,
+        "subsample": 0.8583481396183521
+      },
+      "validation_f1": 0.8377125193199382,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-1",
+      "params": {
+        "n_estimators": 350,
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "max_depth": -1,
+        "min_child_samples": 20
+      },
+      "validation_f1": 0.8272305312016504,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-2",
+      "params": {
+        "n_estimators": 500,
+        "learning_rate": 0.035,
+        "num_leaves": 31,
+        "max_depth": -1,
+        "min_child_samples": 30
+      },
+      "validation_f1": 0.825593395252838,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-3",
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.05,
+        "num_leaves": 63,
+        "max_depth": -1,
+        "min_child_samples": 20
+      },
+      "validation_f1": 0.8292682926829268,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-4",
+      "params": {
+        "n_estimators": 600,
+        "learning_rate": 0.03,
+        "num_leaves": 63,
+        "max_depth": -1,
+        "min_child_samples": 30
+      },
+      "validation_f1": 0.8309932397295893,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-5",
+      "params": {
+        "n_estimators": 400,
+        "learning_rate": 0.05,
+        "num_leaves": 31,
+        "max_depth": -1,
+        "min_child_samples": 20,
+        "reg_lambda": 3
+      },
+      "validation_f1": 0.8220295767465579,
+      "threshold": 0.6
+    },
+    {
+      "task": "classification",
+      "candidate": "LightGBM-6",
+      "params": {
+        "n_estimators": 450,
+        "learning_rate": 0.04,
+        "num_leaves": 63,
+        "max_depth": -1,
+        "min_child_samples": 30,
+        "class_weight": null
+      },
+      "validation_f1": 0.8285559762033533,
+      "threshold": 0.6
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-0",
+      "params": {
+        "n_estimators": 171,
+        "max_features": "sqrt",
+        "min_samples_leaf": 2,
+        "min_samples_split": 8,
+        "max_depth": 15
+      },
+      "validation_r2": 0.9058588712337675
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-1",
+      "params": {
+        "n_estimators": 250,
+        "max_features": 1.0,
+        "min_samples_leaf": 3,
+        "max_depth": null
+      },
+      "validation_r2": 0.9079330113290007
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-2",
+      "params": {
+        "n_estimators": 250,
+        "max_features": 0.7,
+        "min_samples_leaf": 3,
+        "max_depth": null
+      },
+      "validation_r2": 0.9078465195332015
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-3",
+      "params": {
+        "n_estimators": 250,
+        "max_features": 1.0,
+        "min_samples_leaf": 8,
+        "max_depth": null
+      },
+      "validation_r2": 0.9073135393646946
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-4",
+      "params": {
+        "n_estimators": 250,
+        "max_features": 0.7,
+        "min_samples_leaf": 8,
+        "max_depth": null
+      },
+      "validation_r2": 0.9073775578499169
+    },
+    {
+      "task": "regression",
+      "candidate": "RandomForest-5",
+      "params": {
+        "n_estimators": 250,
+        "max_features": 1.0,
+        "min_samples_leaf": 15,
+        "max_depth": null
+      },
+      "validation_r2": 0.9069758722929776
+    },
+    {
+      "task": "clustering",
+      "candidate": "spherical",
+      "validation_silhouette": 0.2261296806012824,
+      "min_cluster_fraction": 0.25529726393746144,
+      "eligible": true
+    },
+    {
+      "task": "clustering",
+      "candidate": "diag",
+      "validation_silhouette": 0.10699876223221975,
+      "min_cluster_fraction": 0.23040526640608927,
+      "eligible": true
+    },
+    {
+      "task": "clustering",
+      "candidate": "tied",
+      "validation_silhouette": 0.17466718153099778,
+      "min_cluster_fraction": 0.16663238016868956,
+      "eligible": true
+    },
+    {
+      "task": "clustering",
+      "candidate": "full",
+      "validation_silhouette": 0.16247899934008977,
+      "min_cluster_fraction": 0.1775354865254063,
+      "eligible": true
+    }
+  ],
+  "best_validation": {
+    "classification_f1": 0.8377125193199382,
+    "regression_r2": 0.9079330113290007,
+    "clustering_silhouette": 0.2261296806012824
+  }
+}

@@ -1,0 +1,20 @@
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.ipynb text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+Dockerfile text eol=lf
+*.joblib -text
+*.onnx -text
+*.npy -text
+*.png -text
+*.css text eol=lf
+*.cjs text eol=lf
+.gitignore text eol=lf
+.dockerignore text eol=lf
+.gitattributes text eol=lf
+LICENSE text eol=lf

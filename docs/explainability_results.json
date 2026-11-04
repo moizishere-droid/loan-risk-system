@@ -1,0 +1,57 @@
+{
+  "cls": {
+    "model": "cls_LightGBM",
+    "samples": 32,
+    "background_rows": 50,
+    "mean_absolute_shap": {
+      "loan_int_rate": 1.0939016786616593,
+      "person_income": 0.722358087041339,
+      "loan_intent_VENTURE": 0.6509136990167281,
+      "loan_grade_x_loan_int_rate": 0.6375305923452584,
+      "person_home_ownership_OWN": 0.4173472329568176,
+      "loan_percent_income": 0.36175672313212087,
+      "loan_intent_HOMEIMPROVEMENT": 0.2948172207643438,
+      "income_to_loan_ratio": 0.25042456777685396,
+      "loan_grade_x_loan_percent_income": 0.24649184673538918,
+      "person_home_ownership_RENT": 0.24349562071558464,
+      "person_emp_length": 0.20786435900407926,
+      "debt_burden_score": 0.18525602427555893,
+      "person_age_x_person_emp_length": 0.1809617976715435,
+      "loan_intent_DEBTCONSOLIDATION": 0.1685177033713262,
+      "person_age": 0.15696611283243328,
+      "loan_amnt": 0.15184300223805622,
+      "loan_to_age_ratio": 0.15121839634724893,
+      "income_per_emp_year": 0.12287253383597999,
+      "cb_person_default_on_file": 0.10852639148488377,
+      "loan_intent_MEDICAL": 0.10711012515865148,
+      "loan_intent_EDUCATION": 0.09724282868206496,
+      "person_home_ownership_MORTGAGE": 0.056136707222167403,
+      "loan_intent_PERSONAL": 0.02150862289561701
+    },
+    "units": "raw model score contributions"
+  },
+  "reg": {
+    "model": "reg_RandomForest",
+    "samples": 32,
+    "background_rows": 50,
+    "mean_absolute_shap": {
+      "loan_grade": 2.4638321044063196,
+      "loan_to_age_ratio": 0.05542963778305796,
+      "income_per_emp_year": 0.04559288571948001,
+      "person_age_x_person_emp_length": 0.043496888691797166,
+      "debt_burden_score": 0.04207726318970473,
+      "person_home_ownership_MORTGAGE": 0.04019732937365234,
+      "person_emp_length": 0.03742466375869554,
+      "income_to_loan_ratio": 0.03574260662953278,
+      "person_income": 0.026685594385547802,
+      "loan_percent_income": 0.024547979351181085,
+      "loan_grade_x_loan_percent_income": 0.02384461813141854,
+      "loan_grade_x_loan_amnt": 0.022551882103284415,
+      "loan_amnt": 0.022362042797976756,
+      "person_age": 0.01569802784932648,
+      "person_home_ownership_RENT": 0.015144812746182198,
+      "person_home_ownership_OWN": 0.0019162891615684431
+    },
+    "units": "interest-rate percentage points"
+  }
+}

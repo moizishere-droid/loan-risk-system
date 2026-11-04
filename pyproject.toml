@@ -4,14 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loan-risk-assessment"
-version = "0.1.0"
+version = "1.0.0"
 description = "End-to-End Loan Risk Assessment System"
 authors = [
     { name = "Abdul Moiz" }
 ]
 readme = "README.md"
-requires-python = ">=3.10"
-dependencies = []
+requires-python = ">=3.11,<3.12"
+dynamic = ["dependencies"]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["."]
+include = ["api*", "database*", "frontend*", "src*"]
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}

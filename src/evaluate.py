@@ -1,523 +1,150 @@
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import seaborn as sns
-import joblib
-import os
+"""Evaluate the selected release after shared, group-isolated splitting."""
+import argparse
+import hashlib
 import json
 from pathlib import Path
-
-import warnings
-warnings.filterwarnings('ignore')
-
-from sklearn.metrics import (
-    # Classification
-    accuracy_score, f1_score, precision_score,
-    recall_score, roc_auc_score, classification_report,
-    confusion_matrix, roc_curve, auc,
-    # Regression
-    r2_score, mean_squared_error, mean_absolute_error,
-    # Clustering
-    silhouette_score, davies_bouldin_score,
-    calinski_harabasz_score
-)
-from sklearn.decomposition import PCA
-
-
-# CONSTANTS
-BEST_THRESHOLD_CLS = 0.6
-
-
-# PREDICTION FUNCTIONS
-
-def predict_cls(model, X):
-    """
-    Predict classification with best threshold.
-    Args:
-        model: trained classification model
-        X: features dataframe
-    Returns:
-        tuple: (y_pred, y_prob)
-    """
-    y_prob = model.predict_proba(X)[:, 1]
-    y_pred = (y_prob >= BEST_THRESHOLD_CLS).astype(int)
-    return y_pred, y_prob
-
-
-def predict_reg(model, X):
-    """
-    Predict regression values.
-    Args:
-        model: trained regression model
-        X: features dataframe
-    Returns:
-        np.array: predictions
-    """
-    return model.predict(X)
-
-
-def predict_cluster(model, X, model_name):
-    """
-    Predict cluster labels.
-    Args:
-        model: trained clustering model
-        X: features dataframe
-        model_name: model name string
-    Returns:
-        np.array: cluster labels
-    """
-    return model.predict(X)
-
-
-# EVALUATION FUNCTIONS
-
-def evaluate_classification(y_true, y_pred, y_prob=None):
-    """
-    Evaluate classification model.
-    Args:
-        y_true: true labels
-        y_pred: predicted labels
-        y_prob: predicted probabilities (optional)
-    Returns:
-        dict: evaluation metrics
-    """
-    results = {
-        'accuracy':  accuracy_score(y_true, y_pred),
-        'f1':        f1_score(y_true, y_pred),
-        'precision': precision_score(y_true, y_pred),
-        'recall':    recall_score(y_true, y_pred),
-    }
-    if y_prob is not None:
-        results['roc_auc'] = roc_auc_score(y_true, y_prob)
-    return results
-
-
-def evaluate_regression(y_true, y_pred):
-    """
-    Evaluate regression model.
-    Args:
-        y_true: true values
-        y_pred: predicted values
-    Returns:
-        dict: evaluation metrics
-    """
-    return {
-        'r2':   r2_score(y_true, y_pred),
-        'rmse': np.sqrt(mean_squared_error(y_true, y_pred)),
-        'mae':  mean_absolute_error(y_true, y_pred)
-    }
-
-
-def evaluate_clustering(X, labels):
-    """
-    Evaluate clustering model.
-    Args:
-        X: features dataframe
-        labels: cluster labels
-    Returns:
-        dict: evaluation metrics
-    """
-    n_clusters = len(set(labels)) - (1 if -1 in labels else 0)
-    if n_clusters < 2:
-        return {
-            'silhouette':        None,
-            'davies_bouldin':    None,
-            'calinski_harabasz': None,
-            'n_clusters':        n_clusters
-        }
-    return {
-        'silhouette':        silhouette_score(X, labels),
-        'davies_bouldin':    davies_bouldin_score(X, labels),
-        'calinski_harabasz': calinski_harabasz_score(X, labels),
-        'n_clusters':        n_clusters
-    }
-
-
-# CLASSIFICATION PLOTS
-
-def plot_confusion_matrix(cls_models, X, y_true, save_path=None):
-    """
-    Plot confusion matrix for all classification models.
-    Args:
-        cls_models: dict of {name: model}
-        X: features
-        y_true: true labels
-        save_path: path to save figure
-    """
-    n = len(cls_models)
-    fig, axes = plt.subplots(
-        (n + 1) // 2, 2,
-        figsize=(14, 5 * ((n + 1) // 2)))
-    axes = axes.ravel()
-
-    for idx, (name, model) in enumerate(cls_models.items()):
-        y_pred, _ = predict_cls(model, X)
-        cm = confusion_matrix(y_true, y_pred)
-
-        sns.heatmap(
-            cm, annot=True, fmt='d',
-            ax=axes[idx], cmap='Blues',
-            xticklabels=['Non-Default', 'Default'],
-            yticklabels=['Non-Default', 'Default'])
-
-        axes[idx].set_title(f'{name}', fontsize=13)
-        axes[idx].set_xlabel('Predicted')
-        axes[idx].set_ylabel('Actual')
-
-    plt.suptitle(
-        f'Confusion Matrix — All Models (Threshold={BEST_THRESHOLD_CLS})',
-        fontsize=15, fontweight='bold', y=1.02)
-    plt.tight_layout()
-
-    if save_path:
-        plt.savefig(save_path, bbox_inches='tight')
-        print(f"Saved confusion matrix: {save_path}")
-    plt.show()
-
-
-def plot_roc_curves(cls_models, X, y_true, save_path=None):
-    """
-    Plot ROC curves for all classification models.
-    Args:
-        cls_models: dict of {name: model}
-        X: features
-        y_true: true labels
-        save_path: path to save figure
-    """
-    fig, ax = plt.subplots(figsize=(10, 7))
-
-    for name, model in cls_models.items():
-        _, y_prob = predict_cls(model, X)
-        fpr, tpr, _ = roc_curve(y_true, y_prob)
-        roc_auc = auc(fpr, tpr)
-        ax.plot(fpr, tpr, label=f'{name} (AUC={roc_auc:.4f})')
-
-    ax.plot([0, 1], [0, 1], 'k--', label='Random (AUC=0.5)')
-    ax.set_xlabel('False Positive Rate', fontsize=12)
-    ax.set_ylabel('True Positive Rate', fontsize=12)
-    ax.set_title(
-        f'ROC Curve — All Models (Threshold={BEST_THRESHOLD_CLS})',
-        fontsize=14, fontweight='bold')
-    ax.legend(loc='lower right')
-    ax.grid(True, alpha=0.3)
-    plt.tight_layout()
-
-    if save_path:
-        plt.savefig(save_path)
-        print(f" Saved ROC curve: {save_path}")
-    plt.show()
-
-
-# REGRESSION PLOTS
-
-def plot_residuals(reg_models, X, y_true, save_path=None):
-    """
-    Plot residuals for all regression models.
-    Args:
-        reg_models: dict of {name: model}
-        X: features
-        y_true: true values
-        save_path: path to save figure
-    """
-    n = len(reg_models)
-    fig, axes = plt.subplots(
-        (n + 1) // 2, 2,
-        figsize=(14, 5 * ((n + 1) // 2)))
-    axes = axes.ravel()
-
-    for idx, (name, model) in enumerate(reg_models.items()):
-        y_pred = predict_reg(model, X)
-        residuals = y_true.values.ravel() - y_pred
-
-        axes[idx].scatter(y_pred, residuals,
-                          alpha=0.3, color='steelblue', s=10)
-        axes[idx].axhline(y=0, color='red',
-                          linestyle='--', linewidth=1.5)
-        axes[idx].set_xlabel('Predicted Values')
-        axes[idx].set_ylabel('Residuals')
-        axes[idx].set_title(f'{name}')
-        axes[idx].grid(True, alpha=0.3)
-
-    plt.suptitle('Residual Plot — All Regression Models',
-                 fontsize=15, fontweight='bold', y=1.02)
-    plt.tight_layout()
-
-    if save_path:
-        plt.savefig(save_path, bbox_inches='tight')
-        print(f" Saved residual plot: {save_path}")
-    plt.show()
-
-
-def plot_actual_vs_predicted(reg_models, X, y_true, save_path=None):
-    """
-    Plot actual vs predicted for all regression models.
-    Args:
-        reg_models: dict of {name: model}
-        X: features
-        y_true: true values
-        save_path: path to save figure
-    """
-    n = len(reg_models)
-    fig, axes = plt.subplots(
-        (n + 1) // 2, 2,
-        figsize=(14, 5 * ((n + 1) // 2)))
-    axes = axes.ravel()
-
-    for idx, (name, model) in enumerate(reg_models.items()):
-        y_pred = predict_reg(model, X)
-        y_true_vals = y_true.values.ravel()
-
-        axes[idx].scatter(y_true_vals, y_pred,
-                          alpha=0.3, color='steelblue', s=10)
-
-        min_val = min(y_true_vals.min(), y_pred.min())
-        max_val = max(y_true_vals.max(), y_pred.max())
-        axes[idx].plot([min_val, max_val], [min_val, max_val],
-                       'r--', linewidth=1.5, label='Perfect Prediction')
-
-        axes[idx].set_xlabel('Actual Values')
-        axes[idx].set_ylabel('Predicted Values')
-        axes[idx].set_title(f'{name}')
-        axes[idx].legend()
-        axes[idx].grid(True, alpha=0.3)
-
-    plt.suptitle('Actual vs Predicted — All Regression Models',
-                 fontsize=15, fontweight='bold', y=1.02)
-    plt.tight_layout()
-
-    if save_path:
-        plt.savefig(save_path, bbox_inches='tight')
-        print(f" Saved actual vs predicted: {save_path}")
-    plt.show()
-
-
-# CLUSTERING PLOTS
-
-def plot_cluster_pca(cluster_models, X, save_path=None):
-    """
-    Plot PCA visualization for all clustering models.
-    Args:
-        cluster_models: dict of {name: model}
-        X: features
-        save_path: path to save figure
-    """
-    pca = PCA(n_components=2, random_state=42)
-    X_pca = pca.fit_transform(X)
-    explained = pca.explained_variance_ratio_
-
-    n = len(cluster_models)
-    fig, axes = plt.subplots(1, n, figsize=(7 * n, 6))
-    if n == 1:
-        axes = [axes]
-
-    for idx, (name, model) in enumerate(cluster_models.items()):
-        labels = predict_cluster(model, X, name)
-
-        scatter = axes[idx].scatter(
-            X_pca[:, 0], X_pca[:, 1],
-            c=labels, cmap='viridis',
-            alpha=0.4, s=10)
-
-        axes[idx].set_title(f'{name}', fontsize=13)
-        axes[idx].set_xlabel(f'PC1 ({explained[0]*100:.1f}%)')
-        axes[idx].set_ylabel(f'PC2 ({explained[1]*100:.1f}%)')
-        plt.colorbar(scatter, ax=axes[idx], label='Cluster')
-        axes[idx].grid(True, alpha=0.3)
-
-    plt.suptitle('Cluster Visualization — PCA 2D',
-                 fontsize=15, fontweight='bold')
-    plt.tight_layout()
-
-    if save_path:
-        plt.savefig(save_path)
-        print(f" Saved PCA plot: {save_path}")
-    plt.show()
-
-
-# SAVE RESULTS
-
-def save_results(cls_val_results, cls_test_results,
-                 reg_val_results, reg_test_results,
-                 cluster_val_results, cluster_test_results,
-                 save_dir):
-    """
-    Save all val and test results to JSON and CSV.
-    Args:
-        cls_val_results: classification val results dict
-        cls_test_results: classification test results dict
-        reg_val_results: regression val results dict
-        reg_test_results: regression test results dict
-        cluster_val_results: clustering val results dict
-        cluster_test_results: clustering test results dict
-        save_dir: directory to save files
-    """
-    os.makedirs(save_dir, exist_ok=True)
-
-    # Save JSON — val and test together
-    all_results = {
-        'classification': {
-            'val_results':    cls_val_results,
-            'test_results':   cls_test_results,
-            'best_threshold': BEST_THRESHOLD_CLS
-        },
-        'regression': {
-            'val_results':  reg_val_results,
-            'test_results': reg_test_results
-        },
-        'clustering': {
-            'val_results':  cluster_val_results,
-            'test_results': cluster_test_results
-        }
-    }
-
-    json_path = os.path.join(save_dir, 'evaluation_results.json')
-    with open(json_path, 'w') as f:
-        json.dump(all_results, f, indent=4)
-
-    # Save val CSVs
-    pd.DataFrame(cls_val_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'cls_val_results.csv'))
-    pd.DataFrame(reg_val_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'reg_val_results.csv'))
-    pd.DataFrame(cluster_val_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'cluster_val_results.csv'))
-
-    # Save test CSVs
-    pd.DataFrame(cls_test_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'cls_test_results.csv'))
-    pd.DataFrame(reg_test_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'reg_test_results.csv'))
-    pd.DataFrame(cluster_test_results).T.round(4).to_csv(
-        os.path.join(save_dir, 'cluster_test_results.csv'))
-
-    print("All val and test results saved")
-    print(f"   - {save_dir}/evaluation_results.json")
-    print(f"   - {save_dir}/cls_val_results.csv")
-    print(f"   - {save_dir}/reg_val_results.csv")
-    print(f"   - {save_dir}/cluster_val_results.csv")
-    print(f"   - {save_dir}/cls_test_results.csv")
-    print(f"   - {save_dir}/reg_test_results.csv")
-    print(f"   - {save_dir}/cluster_test_results.csv")
-
-# FULL EVALUATION RUN
-
-def run_full_evaluation(cls_models, reg_models, cluster_models,
-                        X_val_cls, y_val_cls,
-                        X_test_cls, y_test_cls,
-                        X_val_reg, y_val_reg,
-                        X_test_reg, y_test_reg,
-                        figures_dir, results_dir):
-    """
-    Run complete evaluation pipeline for all models.
-    """
-    print("FULL MODEL EVALUATION")
-
-    # --- Classification ---
-    print("\n--- Classification ---")
-    cls_val_results  = {}
-    cls_test_results = {}
-
-    for name, model in cls_models.items():
-        y_pred_val,  y_prob_val  = predict_cls(model, X_val_cls)
-        y_pred_test, y_prob_test = predict_cls(model, X_test_cls)
-        cls_val_results[name]  = evaluate_classification(
-            y_val_cls,  y_pred_val,  y_prob_val)
-        cls_test_results[name] = evaluate_classification(
-            y_test_cls, y_pred_test, y_prob_test)
-        print(f"  {name}: Val F1={cls_val_results[name]['f1']:.4f} "
-              f"Test F1={cls_test_results[name]['f1']:.4f}")
-
-    # --- Regression ---
-    print("\n--- Regression ---")
-    reg_val_results  = {}
-    reg_test_results = {}
-
-    for name, model in reg_models.items():
-        y_pred_val  = predict_reg(model, X_val_reg)
-        y_pred_test = predict_reg(model, X_test_reg)
-        reg_val_results[name]  = evaluate_regression(y_val_reg,  y_pred_val)
-        reg_test_results[name] = evaluate_regression(y_test_reg, y_pred_test)
-        print(f"  {name}: Val R2={reg_val_results[name]['r2']:.4f} "
-              f"Test R2={reg_test_results[name]['r2']:.4f}")
-
-    # --- Clustering ---
-    print("\n--- Clustering ---")
-    cluster_val_results  = {}
-    cluster_test_results = {}
-
-    for name, model in cluster_models.items():
-        labels_val  = predict_cluster(model, X_val_cls, name)
-        labels_test = predict_cluster(model, X_test_cls, name)
-        cluster_val_results[name]  = evaluate_clustering(X_val_cls,  labels_val)
-        cluster_test_results[name] = evaluate_clustering(X_test_cls, labels_test)
-        print(f"  {name}: Val Sil={cluster_val_results[name]['silhouette']:.4f} "
-              f"Test Sil={cluster_test_results[name]['silhouette']:.4f}")
-
-    # --- Plots ---
-    print("\n--- Generating Plots ---")
-    os.makedirs(figures_dir, exist_ok=True)
-
-    plot_confusion_matrix(
-        cls_models, X_val_cls, y_val_cls,
-        save_path=os.path.join(figures_dir, 'confusion_matrix_all.png'))
-
-    plot_roc_curves(
-        cls_models, X_val_cls, y_val_cls,
-        save_path=os.path.join(figures_dir, 'roc_curve_all.png'))
-
-    plot_residuals(
-        reg_models, X_val_reg, y_val_reg,
-        save_path=os.path.join(figures_dir, 'residual_plot_all.png'))
-
-    plot_actual_vs_predicted(
-        reg_models, X_val_reg, y_val_reg,
-        save_path=os.path.join(figures_dir, 'actual_vs_predicted_all.png'))
-
-    plot_cluster_pca(
-        cluster_models, X_val_cls,
-        save_path=os.path.join(figures_dir, 'cluster_pca_visualization.png'))
-
-    # --- Save Results ---
-    save_results(cls_val_results,  cls_test_results,
-            reg_val_results,  reg_test_results,
-            cluster_val_results, cluster_test_results,
-            results_dir)
-    
-    print("\n Full evaluation complete")
-
-    return {
-        'cls':     {'val': cls_val_results,     'test': cls_test_results},
-        'reg':     {'val': reg_val_results,     'test': reg_test_results},
-        'cluster': {'val': cluster_val_results, 'test': cluster_test_results}
-    }
-
-
-# MAIN
-if __name__ == "__main__":
-    from model import load_all_models, load_engineered_splits
-    from pathlib import Path
-
-    BASE_DIR = Path(__file__).resolve().parent.parent
-
-    # Load models and data
-    models = load_all_models()
-    data   = load_engineered_splits()
-
-    # Run evaluation
-    results = run_full_evaluation(
-        cls_models     = models['cls'],
-        reg_models     = models['reg'],
-        cluster_models = models['cluster'],
-        X_val_cls  = data['cls']['X_val_cls'],
-        y_val_cls  = data['cls']['y_val_cls'],
-        X_test_cls = data['cls']['X_test_cls'],
-        y_test_cls = data['cls']['y_test_cls'],
-        X_val_reg  = data['reg']['X_val_reg'],
-        y_val_reg  = data['reg']['y_val_reg'],
-        X_test_reg = data['reg']['X_test_reg'],
-        y_test_reg = data['reg']['y_test_reg'],
-        figures_dir = str(BASE_DIR / 'logs' / 'reports' / 'figures'),
-        results_dir = str(BASE_DIR / 'models' / 'Project_Parameter_Files')
-    )
-
-    print("\nevaluate.py complete")
+from datetime import datetime,timezone
+import joblib
+import numpy as np
+import pandas as pd
+import onnxruntime as rt
+from sklearn.metrics import (accuracy_score,f1_score,precision_score,recall_score,roc_auc_score,
+    average_precision_score,brier_score_loss,confusion_matrix,r2_score,mean_squared_error,
+    mean_absolute_error,silhouette_score,davies_bouldin_score,calinski_harabasz_score)
+from threadpoolctl import threadpool_limits
+from src.preprocessing_pipeline import NotebookPreprocessor,fit_preprocessing_artifacts
+from src.feature_engineering_pipeline import NotebookFeatureEngineer,fit_feature_artifacts
+
+ROOT=Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
+
+
+def classification_metrics(y,p):
+    labels=p>=.6
+    return dict(rows=len(y),accuracy=float(accuracy_score(y,labels)),f1=float(f1_score(y,labels)),
+        precision=float(precision_score(y,labels,zero_division=0)),recall=float(recall_score(y,labels)),
+        roc_auc=float(roc_auc_score(y,p)),average_precision=float(average_precision_score(y,p)),
+        brier_score=float(brier_score_loss(y,p)),confusion_matrix=confusion_matrix(y,labels,labels=[0,1]).tolist())
+
+
+def regression_metrics(y,p):
+    return dict(rows=len(y),r2=float(r2_score(y,p)),rmse=float(mean_squared_error(y,p,squared=False)),mae=float(mean_absolute_error(y,p)))
+
+
+def load_session(root,name):
+    options=rt.SessionOptions();options.intra_op_num_threads=2;options.inter_op_num_threads=1;options.log_severity_level=3
+    return rt.InferenceSession(str(root/f'models_onnx/{name}.onnx'),sess_options=options,providers=['CPUExecutionProvider'])
+
+
+def infer(session,x,classifier=False):
+    outputs=session.run(None,{session.get_inputs()[0].name:x.to_numpy(dtype=np.float32)})
+    return np.array([p[1] for p in outputs[1]]) if classifier else outputs[0].ravel()
+
+
+def transform_raw(raw,task,pre,fe):
+    return NotebookFeatureEngineer(fe,task).transform(NotebookPreprocessor(pre,task).transform(raw))
+
+
+def evaluate_project(root=ROOT):
+    root=Path(root)
+    assignment=pd.read_csv(root/'data/split_assignments.csv',dtype={'applicant_group':str})
+    assert assignment.groupby('applicant_group').partition.nunique().max()==1
+    clean=pd.read_csv(root/'data/cleaned_data/credit_risk_cleaned.csv')
+    assert len(assignment)==len(clean)
+    columns=json.loads((root/'docs/data_split_audit.json').read_text())['group_columns']
+    recomputed=pd.util.hash_pandas_object(clean[columns],index=False).astype(str)
+    assert recomputed.tolist()==assignment.applicant_group.tolist()
+    assert assignment.row_id.tolist()==list(range(len(clean)))
+    pre=joblib.load(root/'models/Notebook_pipelines/preprocessing_pipeline.joblib')
+    fe=joblib.load(root/'models/Notebook_pipelines/fe_pipeline.joblib')
+    training={task:pd.read_csv(root/f'data/splits/X_train_{task}.csv') for task in ['cls','reg']}
+    refit=fit_preprocessing_artifacts(training)
+    # Independently refit on training only and compare learned statistics.
+    for task in ['cls','reg']:
+        assert 'loan_status' not in training[task]
+        assert int(pre[f'scaler_{task}'].n_samples_seen_)==len(training[task])
+        for attribute in ['mean_','var_','scale_']:
+            np.testing.assert_allclose(getattr(pre[f'scaler_{task}'],attribute),getattr(refit[f'scaler_{task}'],attribute),rtol=0,atol=1e-12)
+        np.testing.assert_allclose(pre[f'simple_imputer_{task}'].statistics_,refit[f'simple_imputer_{task}'].statistics_,rtol=0,atol=1e-12)
+        assert pre[f'iqr_bounds_{task}']==refit[f'iqr_bounds_{task}']
+    matrices={};targets={};sessions={}
+    report=dict(evaluated_at_utc=datetime.now(timezone.utc).isoformat(),retrained=True,
+        split=json.loads((root/'docs/data_split_audit.json').read_text()),
+        leakage_checks=dict(shared_split=True,applicant_group_overlap=0,targets_excluded=True,
+            preprocessing_statistics_refit_match=True,selection_uses_validation_only=True,threshold=.6),tasks={})
+    for task in ['cls','reg']:
+        name='cls_LightGBM' if task=='cls' else 'reg_RandomForest'
+        model=joblib.load(root/f'models/Final_Models/{name}.joblib')
+        session=load_session(root,name);sessions[task]=session
+        metric=classification_metrics if task=='cls' else regression_metrics
+        task_report=dict(model=name,features=len(fe[f'final_features_{task}']),partitions={})
+        matrices[task]={};targets[task]={}
+        for partition in ['train','val','test']:
+            raw=pd.read_csv(root/f'data/splits/X_{partition}_{task}.csv')
+            expected=clean.loc[assignment.partition==partition].copy()
+            if task=='reg':expected=expected.dropna(subset=['loan_int_rate'])
+            expected_x=expected.drop(columns=['loan_status','loan_int_rate'] if task=='reg' else ['loan_status'])
+            pd.testing.assert_frame_equal(raw.reset_index(drop=True),expected_x.reset_index(drop=True),check_dtype=False,rtol=1e-12,atol=1e-12)
+            x=pd.read_csv(root/f'data/engineered_data/X_{partition}_{task}_engineered.csv')
+            y=pd.read_csv(root/f'data/engineered_data/y_{partition}_{task}_engineered.csv').iloc[:,0]
+            expected_y=expected['loan_status' if task=='cls' else 'loan_int_rate'].reset_index(drop=True)
+            pd.testing.assert_series_equal(y.reset_index(drop=True),expected_y,check_names=False,check_dtype=False)
+            rebuilt=transform_raw(raw,task,pre,fe)
+            assert rebuilt.columns.tolist()==x.columns.tolist()
+            np.testing.assert_allclose(rebuilt,x,rtol=1e-8,atol=1e-8)
+            assert 'loan_status' not in x
+            if task=='reg':assert 'loan_int_rate' not in x
+            matrices[task][partition]=x;targets[task][partition]=y
+            if partition=='train':continue
+            p=infer(session,x,task=='cls')
+            native=model.predict_proba(x.astype(np.float32))[:,1] if task=='cls' else model.predict(x.astype(np.float32))
+            error=float(np.abs(native-p).max());print(task,partition,'ONNX parity error',error,flush=True);assert error<.001
+            task_report['partitions'][partition]=metric(y,p)
+            task_report['partitions'][partition]['onnx_max_abs_difference']=error
+        # FE scaler independently refit using processed training rows only.
+        processed={task:pd.read_csv(root/f'data/processed_data/X_train_{task}_processed.csv')}
+        check=fit_feature_artifacts(processed)
+        for attribute in ['mean_','var_','scale_']:
+            np.testing.assert_allclose(getattr(check[f'scaler_{task}_fe'],attribute),getattr(fe[f'scaler_{task}_fe'],attribute),rtol=0,atol=1e-12)
+        assert int(fe[f'scaler_{task}_fe'].n_samples_seen_)==len(training[task])
+        report['tasks'][task]=task_report
+    cluster_session=load_session(root,'cluster_GMM')
+    x=matrices['cls']['test'];labels=infer(cluster_session,x).astype(int)
+    report['clustering']=dict(rows=len(x),silhouette=float(silhouette_score(x,labels)),
+        davies_bouldin=float(davies_bouldin_score(x,labels)),calinski_harabasz=float(calinski_harabasz_score(x,labels)))
+    train_labels=infer(cluster_session,matrices['cls']['train']).astype(int)
+    profiles=training['cls'].assign(cluster=train_labels).groupby('cluster')[['person_income','loan_amnt','person_age']].mean()
+    score=profiles.person_income/profiles.person_income.max()+profiles.loan_amnt/profiles.loan_amnt.max()
+    high=int(score.idxmax())
+    report['clustering']['labels']={str(k):'High Value Borrower' if k==high else 'Standard Borrower' for k in profiles.index}
+    report['clustering']['training_profiles']=profiles.to_dict(orient='index')
+    # All regression test rows also belong to the classification test partition.
+    cohort=clean.loc[(assignment.partition=='test') & clean.loan_int_rate.notna()].copy()
+    np.testing.assert_allclose(cohort.loan_int_rate,targets['reg']['test'])
+    assert len(cohort)==len(matrices['reg']['test'])
+    rate=infer(sessions['reg'],matrices['reg']['test'])
+    cohort['loan_int_rate']=rate
+    chained=infer(sessions['cls'],transform_raw(cohort,'cls',pre,fe),True)
+    report['new_applicant_workflow']=classification_metrics(cohort.loan_status,chained)
+    report['new_applicant_workflow']['interest_rate']=regression_metrics(targets['reg']['test'],rate)
+    report['limitations']=[
+        'The dataset has been explored previously; this is a controlled rebuild, not independent external validation.',
+        'Grouping identical application-time profiles is a proxy: the public dataset has no borrower identifier.',
+        'Loan grade must already be assigned at prediction time; inferring it from outcomes would leak information.',
+        'No cross-validation performance is claimed for this rebuild; candidates were selected using validation only.',
+        'Model estimates and illustrative approval rules are not a certified lending policy or a causal explanation.',
+        'Group isolation prevents matching profiles crossing partitions; it cannot prove absence of unknown source-data leakage.'
+    ]
+    return report
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--report',type=Path,default=ROOT/'docs/verification_results.json')
+    args=parser.parse_args()
+    with threadpool_limits(limits=2):report=evaluate_project()
+    args.report.write_text(json.dumps(report,indent=2,allow_nan=False),encoding='utf-8')
+    print(json.dumps(report,indent=2))
+
+
+if __name__=='__main__' and '__file__' in globals():
+    main()

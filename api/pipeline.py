@@ -1,8 +1,9 @@
+import json
+from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import warnings
-warnings.filterwarnings('ignore')
+
 
 from api.model_loader import (
     get_cls_session, get_reg_session, get_cluster_session,
@@ -15,53 +16,8 @@ from api.model_loader import (
 
 # CONSTANTS
 BEST_THRESHOLD_CLS = 0.6
-CLUSTER_LABELS = {
-    0: 'High Value Borrower',
-    1: 'Standard Borrower'
-}
-CLS_PREPROCESSED_COLS = [
-    'num__person_age', 'num__person_income', 'num__person_emp_length',
-    'num__loan_amnt', 'num__loan_int_rate', 'num__loan_percent_income',
-    'ord__loan_grade',
-    'ohe__person_home_ownership_MORTGAGE', 'ohe__person_home_ownership_OWN',
-    'ohe__person_home_ownership_RENT',
-    'ohe__loan_intent_DEBTCONSOLIDATION', 'ohe__loan_intent_EDUCATION',
-    'ohe__loan_intent_HOMEIMPROVEMENT', 'ohe__loan_intent_MEDICAL',
-    'ohe__loan_intent_PERSONAL', 'ohe__loan_intent_VENTURE',
-    'remainder__cb_person_default_on_file'
-]
-REG_PREPROCESSED_COLS = [
-    'num__person_age', 'num__person_income', 'num__person_emp_length',
-    'num__loan_amnt', 'num__loan_percent_income',
-    'ord__loan_grade',
-    'ohe__person_home_ownership_MORTGAGE', 'ohe__person_home_ownership_OWN',
-    'ohe__person_home_ownership_RENT',
-    'ohe__loan_intent_DEBTCONSOLIDATION', 'ohe__loan_intent_EDUCATION',
-    'ohe__loan_intent_HOMEIMPROVEMENT', 'ohe__loan_intent_MEDICAL',
-    'ohe__loan_intent_PERSONAL', 'ohe__loan_intent_VENTURE',
-    'remainder__loan_status', 'remainder__cb_person_default_on_file'
-]
-CLS_FE_INPUT_COLS = [
-    'person_age', 'person_income', 'person_emp_length', 'loan_grade',
-    'loan_amnt', 'loan_int_rate', 'loan_percent_income',
-    'cb_person_default_on_file',
-    'person_home_ownership_MORTGAGE', 'person_home_ownership_OWN',
-    'person_home_ownership_RENT',
-    'loan_intent_DEBTCONSOLIDATION', 'loan_intent_EDUCATION',
-    'loan_intent_HOMEIMPROVEMENT', 'loan_intent_MEDICAL',
-    'loan_intent_PERSONAL', 'loan_intent_VENTURE'
-]
-REG_FE_INPUT_COLS = [
-    'person_age', 'person_income', 'person_emp_length', 'loan_grade',
-    'loan_amnt', 'loan_status', 'loan_percent_income',
-    'cb_person_default_on_file',
-    'person_home_ownership_MORTGAGE', 'person_home_ownership_OWN',
-    'person_home_ownership_RENT',
-    'loan_intent_DEBTCONSOLIDATION', 'loan_intent_EDUCATION',
-    'loan_intent_HOMEIMPROVEMENT', 'loan_intent_MEDICAL',
-    'loan_intent_PERSONAL', 'loan_intent_VENTURE'
-]
-
+CONFIG_ROOT = Path(__file__).resolve().parents[1] if '__file__' in globals() else Path.cwd()
+CLUSTER_LABELS = {int(k):v for k,v in json.loads((CONFIG_ROOT / 'models/Project_Parameter_Files/Evalution_result/final_model_config.json').read_text(encoding='utf-8'))['clustering']['cluster_labels'].items()}
 
 # PLAIN REASONS — MAPS
 GRADE_MAP = {
@@ -106,31 +62,15 @@ READABLE_NAMES = {
 }
 
 # HELPER — PREPROCESS --> Ready Features For Onnx Model
-def _preprocess(input_dict, pipeline, preprocessed_cols,
-                fe_input_cols, fe_pipeline, feature_names):
-    """
-    Preprocess raw input dict into engineered features.
-    Steps:
-        1. dict → DataFrame
-        2. preprocessing pipeline
-        3. strip column prefixes
-        4. reorder to FE pipeline fit order
-        5. feature engineering pipeline
-        6. select final features
-    Returns:
-        pd.DataFrame: engineered features ready for ONNX
-    """
-    df    = pd.DataFrame([input_dict])
-    X_pre = pipeline.transform(df)
-    X_pre = pd.DataFrame(X_pre, columns=preprocessed_cols)
-    X_pre.columns = [
-        col.split('__')[1] if '__' in col else col
-        for col in X_pre.columns
-    ]
-    X_pre  = X_pre[fe_input_cols]
-    X_fe   = fe_pipeline.transform(X_pre)
-    X_fe   = pd.DataFrame(X_fe, columns=feature_names)
-    return X_fe
+def _preprocess(input_dict, pipeline, fe_pipeline, feature_names):
+    """Apply exactly the notebook-fitted transformations, preserving feature names."""
+    raw = pd.DataFrame([input_dict])
+    result = fe_pipeline.transform(pipeline.transform(raw))
+    if result.columns.tolist() != feature_names:
+        raise ValueError('Engineered feature order does not match the model contract')
+    if not np.isfinite(result.to_numpy()).all():
+        raise ValueError('Engineered features must be finite')
+    return result.astype(np.float32)
 
 
 # HELPER — INFERENCE --> output from model
@@ -157,8 +97,10 @@ def _predict_cluster(X_fe):
     outputs    = session.run(None, {input_name: X_fe.values.astype(np.float32)})
     cluster_id    = int(outputs[0].ravel()[0])
     cluster_label = CLUSTER_LABELS[cluster_id]
-    prob_high     = round(float(outputs[1][0][0]), 4)
-    prob_std      = round(float(outputs[1][0][1]), 4)
+    high_id = next(k for k,v in CLUSTER_LABELS.items() if v == 'High Value Borrower')
+    standard_id = next(k for k,v in CLUSTER_LABELS.items() if v == 'Standard Borrower')
+    prob_high = round(float(outputs[1][0][high_id]),4)
+    prob_std = round(float(outputs[1][0][standard_id]),4)
     return cluster_id, cluster_label, prob_high, prob_std
 
 
@@ -177,7 +119,7 @@ def _get_cls_shap(X_fe):
         'feature_value': round(float(X_fe[f].values[0]), 4),
         'shap_impact'  : round(float(v), 4),
         'direction'    : 'increases default risk'}
-        for f, v in shap_series.nlargest(5).items()
+        for f, v in shap_series[shap_series > 0.00005].nlargest(5).items()
     ]
     reasons_against = [
         {'feature'      : f,
@@ -185,7 +127,7 @@ def _get_cls_shap(X_fe):
         'feature_value': round(float(X_fe[f].values[0]), 4),
         'shap_impact'  : round(float(v), 4),
         'direction'    : 'decreases default risk'}
-        for f, v in shap_series.nsmallest(5).items()
+        for f, v in shap_series[shap_series < -0.00005].nsmallest(5).items()
     ]
     return reasons_for, reasons_against
 
@@ -203,7 +145,7 @@ def _get_reg_shap(X_fe):
         'feature_value': round(float(X_fe[f].values[0]), 4),
         'shap_impact'  : round(float(v), 4),
         'direction'    : 'increases interest rate'}
-        for f, v in shap_series.nlargest(5).items()
+        for f, v in shap_series[shap_series > 0.00005].nlargest(5).items()
     ]
     reasons_low = [
         {'feature'      : f,
@@ -211,166 +153,34 @@ def _get_reg_shap(X_fe):
         'feature_value': round(float(X_fe[f].values[0]), 4),
         'shap_impact'  : round(float(v), 4),
         'direction'    : 'decreases interest rate'}
-        for f, v in shap_series.nsmallest(5).items()
+        for f, v in shap_series[shap_series < -0.00005].nsmallest(5).items()
     ]
     return reasons_high, reasons_low
 
 
 # HELPER — PLAIN REASONS
 def _generate_plain_reasons(decision, default_prob, predicted_rate,
-                              shap_for, shap_against,
-                              shap_high, shap_low,
+                              shap_for, shap_against, shap_high, shap_low,
                               original_input, workflow):
-    """Generate plain English reasons from SHAP + original values."""
-
-    loan_amnt    = original_input.get('loan_amnt', 0)
-    loan_grade   = original_input.get('loan_grade', '')
-    loan_intent  = original_input.get('loan_intent', '')
-    loan_pct_inc = original_input.get('loan_percent_income', 0)
-    person_inc   = original_input.get('person_income', 0)
-    emp_length   = original_input.get('person_emp_length', 0)
-    loan_rate    = original_input.get('loan_int_rate')
-
-    grade_label  = GRADE_MAP.get(loan_grade, loan_grade)
-    intent_label = INTENT_MAP.get(loan_intent, loan_intent.lower())
-    pct_inc_disp = round(loan_pct_inc * 100, 1)
-    rate_val     = loan_rate if loan_rate else predicted_rate
-
-    top_for     = [r['feature'] for r in shap_for]
-    top_against = [r['feature'] for r in shap_against]
-    top_high    = [r['feature'] for r in shap_high]
-    top_low     = [r['feature'] for r in shap_low]
-
-    decision_reasons = []
-    rate_reasons     = []
-
-    # Decision summary
-    risk_pct = round(default_prob * 100, 1)
-    if decision == 'REJECTED':
-        decision_reasons.append(
-            f"Your loan application was REJECTED with a {risk_pct}% "
-            f"estimated default risk (threshold: {round(BEST_THRESHOLD_CLS * 100)}%)."
-        )
-    else:
-        decision_reasons.append(
-            f"Your loan application was APPROVED with only a {risk_pct}% "
-            f"estimated default risk (threshold: {round(BEST_THRESHOLD_CLS * 100)}%)."
-        )
-
-    # Grade
-    if any('loan_grade' in f for f in top_for):
-        decision_reasons.append(
-            f"Your loan grade {grade_label} is a high-risk grade, "
-            f"which strongly increases your chance of default."
-        )
-    elif any('loan_grade' in f for f in top_against):
-        decision_reasons.append(
-            f"Your loan grade {grade_label} is a low-risk grade, "
-            f"which works in your favor."
-        )
-
-    # Loan percent income
-    if any('loan_percent_income' in f for f in top_for):
-        decision_reasons.append(
-            f"Your loan amount (${loan_amnt:,.0f}) is {pct_inc_disp}% "
-            f"of your annual income (${person_inc:,.0f}), "
-            f"which is very high and increases default risk."
-        )
-    elif any('loan_percent_income' in f for f in top_against):
-        decision_reasons.append(
-            f"Your loan-to-income ratio of {pct_inc_disp}% is manageable "
-            f"relative to your income of ${person_inc:,.0f}."
-        )
-
-    # Interest rate
-    if rate_val and any('loan_int_rate' in f for f in top_for):
-        if decision == 'REJECTED':
-            decision_reasons.append(
-                f"Your interest rate of {round(rate_val, 2)}% is high, "
-                f"which significantly increases default risk."
-            )
-        else:
-            decision_reasons.append(
-                f"Your interest rate of {round(rate_val, 2)}% has a "
-                f"minor upward effect on default risk."
-            )
-
-    # Grade x rate
-    if any('loan_grade_x_loan_int_rate' in f for f in top_for):
-        decision_reasons.append(
-            f"The combination of grade {loan_grade} and a high "
-            f"interest rate is the strongest signal for default risk."
-        )
-
-    # Home ownership
-    if any('person_home_ownership_RENT' in f for f in top_for):
-        decision_reasons.append(
-            "Renting your home is associated with slightly higher "
-            "default risk compared to homeowners."
-        )
-    elif any('person_home_ownership' in f for f in top_against):
-        decision_reasons.append(
-            "Owning your home or having a mortgage is a positive "
-            "financial stability signal."
-        )
-
-    # Loan intent
-    if any('loan_intent' in f for f in top_for):
-        decision_reasons.append(
-            f"Borrowing for {intent_label} is associated with "
-            f"slightly higher default rates."
-        )
-    elif any('loan_intent' in f for f in top_against):
-        decision_reasons.append(
-            f"Borrowing for {intent_label} is associated with "
-            f"lower default rates."
-        )
-
-    # Income
-    if any(f == 'person_income' for f in top_against):
-        decision_reasons.append(
-            f"Your annual income of ${person_inc:,.0f} helps "
-            f"reduce default risk."
-        )
-
-    # Employment
-    if any(f == 'person_emp_length' for f in top_against):
-        decision_reasons.append(
-            f"Your {emp_length:.0f} years of employment history "
-            f"is a positive factor."
-        )
-
-    # Rate reasons
-    if workflow == 'new_applicant' and predicted_rate:
-        rate_reasons.append(
-            f"Based on your profile, the estimated interest "
-            f"rate is {round(predicted_rate, 2)}%."
-        )
-        if any('loan_grade' in f for f in top_high):
-            rate_reasons.append(
-                f"Your loan grade {grade_label} is the primary driver "
-                f"of your interest rate — lower grades receive higher rates."
-            )
-        if any('loan_grade_x_loan_amnt' in f for f in top_high):
-            rate_reasons.append(
-                f"The combination of grade {loan_grade} and loan amount "
-                f"${loan_amnt:,.0f} significantly raises your rate."
-            )
-        if any('debt_burden_score' in f for f in top_high):
-            rate_reasons.append(
-                "Your overall debt burden relative to income and "
-                "loan grade is high, increasing your rate."
-            )
-        if any(f == 'person_income' for f in top_low):
-            rate_reasons.append(
-                f"Your income of ${person_inc:,.0f} slightly "
-                f"lowers your estimated rate."
-            )
-
-    return {
-        'decision_reasons': decision_reasons,
-        'rate_reasons'    : rate_reasons
-    }
+    """Describe signed model contributions without inventing causal or category claims."""
+    decision_reasons = [
+        f"Demo recommendation: {decision}. Model default score: {default_prob:.1%}; "
+        f"decision threshold: {BEST_THRESHOLD_CLS:.0%}."
+    ]
+    # An absent one-hot category can contribute too. Do not infer the person's
+    # actual category, or call a raw value high/low, solely from a feature's name.
+    for reason in shap_for[:3]:
+        decision_reasons.append(f"{reason['readable_name']} raises the model's default score for this profile.")
+    for reason in shap_against[:3]:
+        decision_reasons.append(f"{reason['readable_name']} lowers the model's default score for this profile.")
+    rate_reasons = []
+    if workflow == 'new_applicant' and predicted_rate is not None:
+        rate_reasons.append(f"Estimated interest rate: {predicted_rate:.2f}%.")
+        for reason in shap_high[:2]:
+            rate_reasons.append(f"{reason['readable_name']} raises the model's estimated rate.")
+        for reason in shap_low[:2]:
+            rate_reasons.append(f"{reason['readable_name']} lowers the model's estimated rate.")
+    return {'decision_reasons': decision_reasons, 'rate_reasons': rate_reasons}
 
 
 # WORKFLOW 1 — NEW APPLICANT
@@ -389,7 +199,6 @@ def run_new_applicant(input_data: dict) -> dict:
     # Step 1 — Regression
     reg_input = {**input_data, 'loan_status': 0}
     X_fe_reg  = _preprocess(reg_input, get_reg_pipeline(),
-                             REG_PREPROCESSED_COLS, REG_FE_INPUT_COLS,
                              get_reg_fe_pipeline(), reg_features)
     predicted_rate = _predict_reg(X_fe_reg)
 
@@ -398,7 +207,6 @@ def run_new_applicant(input_data: dict) -> dict:
                  'loan_int_rate': predicted_rate,
                  'loan_status'  : 0}
     X_fe_cls  = _preprocess(cls_input, get_cls_pipeline(),
-                             CLS_PREPROCESSED_COLS, CLS_FE_INPUT_COLS,
                              get_cls_fe_pipeline(), cls_features)
     decision, prob = _predict_cls(X_fe_cls)
 
@@ -467,7 +275,6 @@ def run_existing_loan(input_data: dict) -> dict:
     # Step 1 — Classification
     cls_input = {**input_data, 'loan_status': 0}
     X_fe_cls  = _preprocess(cls_input, get_cls_pipeline(),
-                             CLS_PREPROCESSED_COLS, CLS_FE_INPUT_COLS,
                              get_cls_fe_pipeline(), cls_features)
     decision, prob = _predict_cls(X_fe_cls)
 

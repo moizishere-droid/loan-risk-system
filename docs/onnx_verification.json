@@ -1,0 +1,17 @@
+{
+  "cls_LightGBM": {
+    "bytes": 1065823,
+    "max_absolute_difference": 1.7342946054266228e-07,
+    "rows": 256
+  },
+  "reg_RandomForest": {
+    "bytes": 71345151,
+    "max_absolute_difference": 5.603701454859333e-06,
+    "rows": 256
+  },
+  "cluster_GMM": {
+    "bytes": 1341,
+    "max_absolute_difference": 1.6224952329446651e-06,
+    "rows": 256
+  }
+}

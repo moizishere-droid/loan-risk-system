@@ -20,29 +20,33 @@ from frontend.backend_client import wait_for_api
 def main():
     if not all((BASE_DIR / p).is_file() for _, p in FILES):
         raise RuntimeError('Download model files first: python download_models.py')
-    for port in (7860, 8000):
+    def free_port():
         with socket.socket() as probe:
-            if probe.connect_ex(('127.0.0.1', port)) == 0:
-                raise RuntimeError(f'Port {port} is in use. Stop the existing app before this check.')
+            probe.bind(('127.0.0.1',0))
+            return probe.getsockname()[1]
+    api_port, ui_port=free_port(),free_port()
+    base=f'http://127.0.0.1:{api_port}'
+    os.environ['API_URL']=base
     with tempfile.TemporaryDirectory(prefix='loan-risk-check-', dir=ROOT) as tmp:
         env = os.environ.copy()
         env.update(DATABASE_URL='sqlite:///' + (Path(tmp) / 'check.db').as_posix(),
-                   HF_HUB_OFFLINE='1', PYTHONIOENCODING='utf-8')
+                   HF_HUB_OFFLINE='1', PYTHONIOENCODING='utf-8',
+                   LOAN_API_PORT=str(api_port),LOAN_UI_PORT=str(ui_port),LOAN_STOP_FILE=str(Path(tmp)/"stop"))
         log_path = Path(tmp) / 'services.log'
         with log_path.open('w', encoding='utf-8') as log:
             process = subprocess.Popen([sys.executable, 'start_space.py'], cwd=ROOT,
                                        env=env, stdout=log, stderr=subprocess.STDOUT)
             try:
-                assert wait_for_api('http://127.0.0.1:8000', max_wait=180), 'API did not become ready'
+                assert wait_for_api(base, max_wait=180), 'API did not become ready'
                 print('API and model/database readiness: PASS', flush=True)
-                response = requests.get('http://127.0.0.1:7860/_stcore/health', timeout=10)
+                response = requests.get(f'http://127.0.0.1:{ui_port}/_stcore/health', timeout=10)
                 assert response.status_code == 200, response.text
                 print('Streamlit server: PASS', flush=True)
                 from streamlit.testing.v1 import AppTest
                 ui = AppTest.from_file(str(ROOT / 'frontend/app.py')).run(timeout=30)
                 assert not ui.exception, ui.exception
                 assert any('Better insight' in item.value for item in ui.markdown)
-                base = 'http://127.0.0.1:8000'
+                base = f'http://127.0.0.1:{api_port}'
                 client = requests.Session()
                 registration = client.post(f'{base}/auth/register', json={
                     'email': 'smoke@example.com', 'full_name': 'Smoke Check',
@@ -61,12 +65,15 @@ def main():
                                person_income=65000, person_age=35, person_emp_length=8.0,
                                person_home_ownership='MORTGAGE', cb_person_default_on_file='N',
                                cb_person_cred_hist_length=10.0)
-                base = 'http://127.0.0.1:8000'
+                base = f'http://127.0.0.1:{api_port}'
                 for path, data in [('new', payload), ('existing', {**payload, 'loan_int_rate': 12.0})]:
                     response = client.post(f'{base}/predict/{path}', json=data, timeout=60)
                     assert response.status_code == 200, response.text
                     result = response.json()
                     assert result['classification']['decision'] in ('APPROVED', 'REJECTED')
+                    cls=result['classification']
+                    assert all(r['shap_impact']>0 for r in cls['reasons_for_default'])
+                    assert all(r['shap_impact']<0 for r in cls['reasons_against_default'])
                     assert result['regression'] is not None if path == 'new' else result['regression'] is None
                     print(f'{path} prediction with ONNX and SHAP: PASS', flush=True)
                 response = client.get(f'{base}/applicant/{payload["cnic"]}', timeout=10)
@@ -81,11 +88,7 @@ def main():
             finally:
                 # SIGTERM permits supervisor cleanup on Linux; Windows uses Ctrl+Break
                 # only with a process group, so explicitly stop descendants on Windows.
-                if os.name == 'nt':
-                    subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
-                                   stdout=subprocess.DEVNULL, check=True)
-                else:
-                    process.terminate()
+                (Path(tmp) / 'stop').touch()
                 process.wait(timeout=30)
                 # Windows can release descendant SQLite handles after taskkill returns.
                 for attempt in range(50):

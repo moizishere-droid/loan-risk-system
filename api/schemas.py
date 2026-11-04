@@ -1,10 +1,24 @@
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 import re
-from typing import Optional
+from typing import Optional, Literal
 
 
 # INPUT SCHEMAS
 class CnicInput(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False, extra='forbid')
+
+    @model_validator(mode='after')
+    def derive_consistent_values(self):
+        # The ratio is determined by the submitted income and amount.
+        # Keep accepting the field for existing clients, but never trust a conflicting value.
+        if hasattr(self, 'person_income'):
+            self.loan_percent_income = self.loan_amnt / self.person_income
+            if self.person_emp_length > self.person_age - 18:
+                raise ValueError('Employment length cannot exceed age minus 18 years')
+            if self.cb_person_cred_hist_length > self.person_age - 18:
+                raise ValueError('Credit history cannot exceed age minus 18 years')
+        return self
+
     @field_validator('cnic', check_fields=False)
     @classmethod
     def normalize_cnic(cls, value):
@@ -19,16 +33,15 @@ class NewApplicantInput(CnicInput):
     Input schema for New Applicant workflow.
     loan_int_rate is NOT provided — predicted by regression model.
     """
-    # In NewApplicantInput — add after loan_percent_income
     cnic                       : str = Field(..., min_length=13, max_length=15,description="Applicant CNIC — format: 42101-1234567-1")
     loan_amnt                  : float = Field(..., gt=0,             description="Loan amount requested")
     loan_grade                 : str   = Field(..., pattern="^[A-G]$",description="Loan grade A-G")
-    loan_intent                : str   = Field(...,                   description="Purpose of loan")
-    loan_percent_income        : float = Field(..., gt=0, lt=1,       description="Loan as fraction of income")
+    loan_intent                : Literal['DEBTCONSOLIDATION', 'EDUCATION', 'HOMEIMPROVEMENT', 'MEDICAL', 'PERSONAL', 'VENTURE'] = Field(...,                   description="Purpose of loan")
+    loan_percent_income        : float = Field(..., gt=0,       description="Loan as fraction of income")
     person_income              : float = Field(..., gt=0,             description="Annual income")
     person_age                 : int   = Field(..., gt=17, lt=100,    description="Age of applicant")
     person_emp_length          : float = Field(..., ge=0,             description="Employment length in years")
-    person_home_ownership      : str   = Field(...,                   description="RENT / OWN / MORTGAGE / OTHER")
+    person_home_ownership      : Literal['RENT', 'OWN', 'MORTGAGE', 'OTHER'] = Field(...,                   description="RENT / OWN / MORTGAGE / OTHER")
     cb_person_default_on_file  : str   = Field(..., pattern="^[YN]$", description="Previous default Y or N")
     cb_person_cred_hist_length : float = Field(..., ge=0,             description="Credit history length in years")
     # 11 col is loan_int_rate which we will predict in reg model
@@ -62,12 +75,12 @@ class ExistingLoanInput(CnicInput):
     loan_amnt                  : float = Field(..., gt=0,             description="Loan amount requested")
     loan_int_rate              : float = Field(..., gt=0, lt=100,     description="Interest rate already assigned")
     loan_grade                 : str   = Field(..., pattern="^[A-G]$",description="Loan grade A-G")
-    loan_intent                : str   = Field(...,                   description="Purpose of loan")
-    loan_percent_income        : float = Field(..., gt=0, lt=1,       description="Loan as fraction of income")
+    loan_intent                : Literal['DEBTCONSOLIDATION', 'EDUCATION', 'HOMEIMPROVEMENT', 'MEDICAL', 'PERSONAL', 'VENTURE'] = Field(...,                   description="Purpose of loan")
+    loan_percent_income        : float = Field(..., gt=0,       description="Loan as fraction of income")
     person_income              : float = Field(..., gt=0,             description="Annual income")
     person_age                 : int   = Field(..., gt=17, lt=100,    description="Age of applicant")
     person_emp_length          : float = Field(..., ge=0,             description="Employment length in years")
-    person_home_ownership      : str   = Field(...,                   description="RENT / OWN / MORTGAGE / OTHER")
+    person_home_ownership      : Literal['RENT', 'OWN', 'MORTGAGE', 'OTHER'] = Field(...,                   description="RENT / OWN / MORTGAGE / OTHER")
     cb_person_default_on_file  : str   = Field(..., pattern="^[YN]$", description="Previous default Y or N")
     cb_person_cred_hist_length : float = Field(..., ge=0,             description="Credit history length in years")
 

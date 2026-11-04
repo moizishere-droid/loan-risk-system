@@ -16,7 +16,7 @@ def run_api():
     import uvicorn
 
     download_all()
-    uvicorn.run("api.main:app", host="127.0.0.1", port=8000)
+    uvicorn.run("api.main:app", host="127.0.0.1", port=int(os.getenv("LOAN_API_PORT", "8000")))
 
 
 def stop_children(children):
@@ -42,7 +42,7 @@ def main():
 
     env = os.environ.copy()
     # Override an old API_URL in .env or Space settings: both services are local.
-    env["API_URL"] = "http://127.0.0.1:8000"
+    env["API_URL"] = f"http://127.0.0.1:{int(env.get('LOAN_API_PORT', '8000'))}"
     env["PYTHONUNBUFFERED"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONPATH"] = str(ROOT) + os.pathsep + env.get("PYTHONPATH", "")
@@ -59,12 +59,15 @@ def main():
         commands = [
             [sys.executable, "-u", str(ROOT / "start_space.py"), "--api-worker"],
             [sys.executable, "-m", "streamlit", "run", "frontend/app.py",
-             "--server.address=0.0.0.0", "--server.port=7860",
+             "--server.address=0.0.0.0", f"--server.port={int(env.get('LOAN_UI_PORT', '7860'))}",
              "--server.headless=true", "--browser.gatherUsageStats=false"],
         ]
         for command in commands:
             children.append(subprocess.Popen(command, cwd=ROOT, env=env))
         while not stopping:
+            if env.get("LOAN_STOP_FILE") and Path(env["LOAN_STOP_FILE"]).exists():
+                stopping = True
+                continue
             for child in children:
                 code = child.poll()
                 if code is not None:

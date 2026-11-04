@@ -1,58 +1,53 @@
-"""Deploy the combined app from the root, using credentials from local .env."""
-from pathlib import Path
+"""User-operated Docker Space upload. Review-only unless --upload is supplied."""
 import argparse
+import json
 import os
-
-from dotenv import dotenv_values
+from pathlib import Path
+from dotenv import load_dotenv
 from huggingface_hub import HfApi
 
-ROOT = Path(__file__).resolve().parents[1]
-SPACE_ID = 'Abdulmoiz123/loan-risk-app'
+ROOT=Path(__file__).resolve().parents[1]
+SPACE_ID='Abdulmoiz123/loan-risk-app'
+PATTERNS=['Dockerfile','README.md','.dockerignore','.gitattributes','requirements.txt',
+    'download_models.py','start_space.py','api/*.py','database/*.py','src/*.py',
+    'frontend/*.py','frontend/ui/*.css','models/artifact_manifest.json',
+    'models/Notebook_pipelines/*.joblib','models/Project_Parameter_Files/feature_lists.json',
+    'models/Project_Parameter_Files/Evalution_result/final_model_config.json',
+    'docs/**','notebook/*.ipynb','checks/*.py','requirements-dev.txt','config/config.yaml','pyproject.toml','LICENSE']
 
 
 def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--docs-only', action='store_true')
-    args = parser.parse_args()
-    settings = dotenv_values(ROOT / '.env')
-    token = os.environ.get('HF_TOKEN') or settings.get('HF_TOKEN')
-    database_url = os.environ.get('DATABASE_URL') or settings.get('DATABASE_URL')
-    if not token or not database_url:
-        raise SystemExit('Set HF_TOKEN and DATABASE_URL in .env before deploying.')
-    if not database_url.startswith(('postgresql://', 'postgresql+psycopg2://')):
-        raise SystemExit('Deployment needs a PostgreSQL DATABASE_URL.')
-    api = HfApi(token=token)
-    identity = api.whoami()
-    print('Deploying as:', identity['name'], flush=True)
-    info = api.space_info(SPACE_ID)
-    if info.sdk != 'docker':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--upload',action='store_true')
+    args=parser.parse_args()
+    manifest=json.loads((ROOT/'models/artifact_manifest.json').read_text(encoding='utf-8'))
+    if not manifest.get('revision'):
+        raise SystemExit('Publish models first: python checks/publish_models.py --upload')
+    print('Space:',SPACE_ID,'Model revision:',manifest['revision'])
+    if not args.upload:
+        print('Review only. Add --upload to publish the selected app files.')
+        return 0
+    load_dotenv(ROOT/'.env')
+    token=os.getenv('HF_TOKEN') or None
+    database_url=os.getenv('DATABASE_URL','')
+    if not database_url.startswith(('postgresql://','postgresql+psycopg2://')):
+        raise SystemExit('Set the PostgreSQL DATABASE_URL in .env before deployment.')
+    api=HfApi(token=token)
+    api.whoami()
+    if api.space_info(SPACE_ID).sdk!='docker':
         raise SystemExit('The target Space must use the Docker SDK.')
-    if args.docs_only:
-        result = api.upload_file(repo_id=SPACE_ID, repo_type='space',
-                                 path_or_fileobj=ROOT / 'SINGLE_SPACE_GUIDE.md',
-                                 path_in_repo='SINGLE_SPACE_GUIDE.md',
-                                 commit_message='Document single-Space setup and verification')
-        print('Documentation uploaded:', result.oid, flush=True)
-        return
-    api.add_space_secret(SPACE_ID, key='DATABASE_URL', value=database_url)
-    # Keep model-download credentials server-side; never copy .env into the image.
-    api.add_space_secret(SPACE_ID, key='HF_TOKEN', value=token)
-    result = api.upload_folder(
-        repo_id=SPACE_ID, repo_type='space', folder_path=ROOT,
-        allow_patterns=['Dockerfile', 'README.md', 'SINGLE_SPACE_GUIDE.md', '.dockerignore',
-                        'start_space.py', 'download_models.py',
-                        'requirements.txt', 'api/*.py', 'database/*.py',
-                        'src/*.py', 'frontend/*.py', 'frontend/ui/*.css'],
-        # Delete only superseded deployment files, never broad repository contents.
-        delete_patterns=['requirements.api.txt', 'requirements.frontend.txt',
-                         'requirements.space.txt', 'requirements_frozen.txt',
-                         'Dockerfile.api', 'Dockerfile.frontend'],
-        commit_message='Add professional Streamlit frontend and private account workspaces',
-    )
-    print('Uploaded commit:', result.oid, flush=True)
-    print('Space: https://huggingface.co/spaces/' + SPACE_ID, flush=True)
-    print('Application: https://abdulmoiz123-loan-risk-app.hf.space', flush=True)
+    api.add_space_secret(SPACE_ID,key='DATABASE_URL',value=database_url)
+    if token:
+        api.add_space_secret(SPACE_ID,key='HF_TOKEN',value=token)
+    result=api.upload_folder(repo_id=SPACE_ID,repo_type='space',folder_path=str(ROOT),
+        allow_patterns=PATTERNS,
+        delete_patterns=['requirements.api.txt','requirements.frontend.txt',
+            'requirements.space.txt','requirements_frozen.txt','Dockerfile.api','Dockerfile.frontend',
+            'SINGLE_SPACE_GUIDE.md'],commit_message='Deploy verified loan risk portfolio release')
+    print('Space commit:',result.oid)
+    print('https://huggingface.co/spaces/'+SPACE_ID)
+    return 0
 
 
-if __name__ == '__main__':
-    main()
+if __name__=='__main__':
+    raise SystemExit(main())

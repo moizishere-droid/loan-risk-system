@@ -1,0 +1,14 @@
+{
+  "unit_and_ui": {
+    "passed": true,
+    "output": "C:\\Users\\DELL\\Desktop\\loan-risk-system\\.venv\\Lib\\site-packages\\httpx\\_client.py:690: DeprecationWarning: The 'app' shortcut is now deprecated. Use the explicit style 'transport=WSGITransport(app=...)' instead.\n  warnings.warn(message, DeprecationWarning)\n.....Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nDOWNLOADED AND VERIFIED models_onnx/test.onnx\nAll model artifacts verified\nModel release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nVERIFIED models_onnx/test.onnx\nAll model artifacts verified\n.....Service exited with code 7; stopping the Space.\n...........\n----------------------------------------------------------------------\nRan 24 tests in 13.210s\n\nOK\n"
+  },
+  "notebook_source_match": {
+    "passed": true,
+    "output": "02_data_validation.ipynb -> src/validate_data.py PASS\n03_data_splitting.ipynb -> src/data_loader.py PASS\n04_eda.ipynb -> src/eda.py PASS\n05_preprocessing.ipynb -> src/preprocessing_pipeline.py PASS\n06_feature_engineering.ipynb -> src/feature_engineering_pipeline.py PASS\n07_baseline_model_training.ipynb -> src/baselines.py PASS\n08_model_training.ipynb -> src/model.py PASS\n09_model_evaluation.ipynb -> src/evaluate.py PASS\n10_model_explainability.ipynb -> src/explainability.py PASS\n11_model_selection.ipynb -> src/model_selection.py PASS\n12_model_onnx_conversion.ipynb -> src/export_onnx.py PASS\n12_model_onnx_conversion.ipynb -> src/onnx_inference.py PASS\n13_database_setup.ipynb -> database/database.py PASS\n14_api_setup.ipynb -> api/schemas.py PASS\n14_api_setup.ipynb -> api/model_loader.py PASS\n14_api_setup.ipynb -> api/pipeline.py PASS\nVerified notebook/source matches: 16\n"
+  },
+  "real_models_integration": {
+    "passed": true,
+    "output": "API and model/database readiness: PASS\nStreamlit server: PASS\nLanding, account creation, and four workspace sections: PASS\nnew prediction with ONNX and SHAP: PASS\nexisting prediction with ONNX and SHAP: PASS\nApplicant persistence, lookup, and delete: PASS\n"
+  }
+}

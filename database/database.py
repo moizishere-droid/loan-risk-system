@@ -481,7 +481,7 @@ def save_full_prediction(session, cnic, prediction_data,
 
 
 # MAIN
-if __name__ == "__main__":
+if __name__ == "__main__" and "__file__" in globals():
     print("Testing database connection...")
     session = get_session()
 

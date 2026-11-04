@@ -1,5 +1,5 @@
 # LOAN RISK ASSESSMENT SYSTEM - .gitignore
-# Optimized for Render deployment
+# Application, notebooks and documentation share one current release
 
 
 # ==================================================
@@ -81,13 +81,11 @@ models_onnx/*.onnx
 # ==================================================
 
 # Notebooks — development only
-notebooks/
 
 # Tests — not needed on Render
 tests/
 
 # Docs — not needed on Render
-docs/
 
 # Logs
 logs/
@@ -170,3 +168,8 @@ coverage.xml
 *.swp
 *.swo
 *~
+# Model Hub download metadata
+.cache/
+
+# Disposable integration-check working folders
+loan-risk-check-*/

@@ -32,3 +32,7 @@ httpx==0.25.2
 # Notebooks
 ipykernel==7.2.0
 
+
+# Executing and verifying notebook outputs
+nbformat==5.11.1
+nbclient==0.11.0

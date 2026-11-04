@@ -1,0 +1,25 @@
+{
+  "rows": 32581,
+  "columns": 12,
+  "duplicates": 165,
+  "missing": {
+    "person_age": 0,
+    "person_income": 0,
+    "person_home_ownership": 0,
+    "person_emp_length": 895,
+    "loan_intent": 0,
+    "loan_grade": 0,
+    "loan_amnt": 0,
+    "loan_int_rate": 3116,
+    "loan_status": 0,
+    "loan_percent_income": 0,
+    "cb_person_default_on_file": 0,
+    "cb_person_cred_hist_length": 0
+  },
+  "target_counts": {
+    "0": 25473,
+    "1": 7108
+  },
+  "invalid_age_rows": 5,
+  "leakage_conclusion": "Source-data correlations do not prove absence of leakage. See group, target and train-only fit checks in verification_results.json."
+}

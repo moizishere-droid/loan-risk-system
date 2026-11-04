@@ -9,7 +9,7 @@ import requests
 import streamlit as st
 
 API_URL = os.getenv('API_URL', 'http://127.0.0.1:8000').rstrip('/')
-st.set_page_config(page_title='Loan Assessment', page_icon='🏦', layout='wide')
+st.set_page_config(page_title='Loan Risk Assessment', page_icon='🏦', layout='wide')
 
 
 def navigate(page):
@@ -60,7 +60,7 @@ def heading(eyebrow, title, subtitle=''):
 def render_header():
     brand, home, workspace, account, theme = st.columns([4, 1, 1.4, 1.4, 0.6])
     with brand:
-        st.markdown('<div class="brand"><span>▥</span> Loan Assessment</div>', unsafe_allow_html=True)
+        st.markdown('<div class="brand"><span>▥</span> Loan Risk Assessment</div>', unsafe_allow_html=True)
     with home:
         if st.button('Home', use_container_width=True):
             navigate('Home')
@@ -103,7 +103,7 @@ def landing():
         with b:
             if st.button('Open workspace', use_container_width=True):
                 navigate('Workspace' if st.session_state.get('token') else 'Log in')
-        st.caption('New applications · Existing loans · Applicant records')
+        st.caption('Portfolio demo · Use fictional applicant details')
     with right:
         st.markdown('''<div class="overview"><div class="overline">ASSESSMENT OVERVIEW <span>Illustrative data</span></div>
 <div class="pill">Assessment complete</div><h2 class="approved">Approved</h2>
@@ -112,7 +112,7 @@ def landing():
 <div><strong>11.2%</strong><small>Estimated rate</small></div>
 <div><strong>A</strong><small>Loan grade</small></div></div>
 <div class="sample-reason">No previous default <span>Lowers risk</span></div>
-<div class="sample-reason">Established credit history <span>Lowers risk</span></div>
+<div class="sample-reason">Lower loan burden <span>Lowers risk</span></div>
 <small>Understand the decision, beyond a single score.</small></div>''', unsafe_allow_html=True)
     st.divider()
     for column, number, title, text in zip(st.columns(3), ['01 / Assess', '02 / Understand', '03 / Manage'],
@@ -186,9 +186,9 @@ def input_form(existing=False):
         intent = st.selectbox('Loan purpose', ['Personal', 'Education', 'Medical', 'Debt consolidation',
                                               'Home improvement', 'Venture']).replace(' ', '').upper()
     with b:
-        grade = st.selectbox('Loan grade', list('ABCDEFG'))
-        ratio = st.number_input('Loan / annual income', min_value=0.01, max_value=0.99, value=0.20, step=0.01,
-                                help='Enter a fraction: 0.20 means 20% of annual income.')
+        grade = st.selectbox('Loan grade', list('ABCDEFG'), help='Use the lender-assigned grade. This demo does not determine the grade.')
+        ratio = amount / income
+        st.caption('Loan-to-income ratio is calculated from the amount and annual income when submitted.')
         rate = st.number_input('Assigned interest rate (%)', min_value=0.1, max_value=99.9,
                                value=12.0, step=0.1) if existing else None
     st.markdown('#### 03 / Credit history')
@@ -207,7 +207,7 @@ def input_form(existing=False):
 
 
 def valid_cnic(value):
-    return bool(re.fullmatch(r'(?:\d{13}|\d{5}-\d{7}-\d)', value))
+    return bool(re.fullmatch(r'(?:[0-9]{13}|[0-9]{5}-[0-9]{7}-[0-9])', value))
 
 
 def canonical_cnic(value):
@@ -218,6 +218,7 @@ def canonical_cnic(value):
 def show_result(data, assigned_rate=None):
     cls, reg, cluster = data['classification'], data.get('regression'), data['clustering']
     st.subheader('Assessment results')
+    st.caption('Educational model estimates. The recommendation is a demo output; segment membership is not approval probability.')
     st.caption(f"Prediction #{data['prediction_id']} · {data['workflow'].replace('_', ' ').title()}")
     message = f"{cls['decision'].title()} · Default probability: {cls['default_probability']:.1%}"
     (st.success if cls['decision'] == 'APPROVED' else st.error)(message)
@@ -247,6 +248,7 @@ def show_result(data, assigned_rate=None):
                 st.caption(f'{label} · {probability:.1%}')
                 st.progress(min(1.0, max(0.0, probability)))
     with st.expander('Model explanation details (SHAP)'):
+        st.caption('SHAP explains model contributions relative to a background sample. Feature values are transformed inputs; contributions do not prove causes.')
         st.markdown('**Decision factors**')
         st.dataframe([{'Factor': r['readable_name'], 'SHAP impact': r['shap_impact'],
                        'Direction': r['direction']} for r in

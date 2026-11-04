@@ -15,7 +15,16 @@ env/
 .env.*
 .venv/
 .cache/
-models/
+models/*
+!models/Notebook_pipelines/
+!models/Notebook_pipelines/*.joblib
+!models/artifact_manifest.json
+!models/Project_Parameter_Files/
+models/Project_Parameter_Files/*
+!models/Project_Parameter_Files/feature_lists.json
+!models/Project_Parameter_Files/Evalution_result/
+models/Project_Parameter_Files/Evalution_result/*
+!models/Project_Parameter_Files/Evalution_result/final_model_config.json
 models_onnx/
 data/
 *.mp4

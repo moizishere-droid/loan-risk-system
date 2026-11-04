@@ -1,0 +1,176 @@
+{
+  "evaluated_at_utc": "2026-11-04T10:55:28.988824+00:00",
+  "retrained": true,
+  "split": {
+    "raw_rows": 32581,
+    "raw_duplicates": 165,
+    "invalid_rows_removed": 5,
+    "cleaned_rows": 32408,
+    "group_columns": [
+      "person_age",
+      "person_income",
+      "person_home_ownership",
+      "person_emp_length",
+      "loan_intent",
+      "loan_grade",
+      "loan_amnt",
+      "cb_person_default_on_file",
+      "cb_person_cred_hist_length"
+    ],
+    "unique_applicant_groups": 32391,
+    "split": {
+      "train": 0.7,
+      "val": 0.15,
+      "test": 0.15,
+      "random_state": 42
+    },
+    "group_overlap": 0,
+    "partitions": {
+      "cls": {
+        "train": 22682,
+        "val": 4861,
+        "test": 4865
+      },
+      "reg": {
+        "train": 20534,
+        "val": 4379,
+        "test": 4401
+      }
+    },
+    "raw_sha256": "ce3c6d2167717bf1627d1c0c81cbccd28323cd4aa7b96d542599366d5ff6aac8"
+  },
+  "leakage_checks": {
+    "shared_split": true,
+    "applicant_group_overlap": 0,
+    "targets_excluded": true,
+    "preprocessing_statistics_refit_match": true,
+    "selection_uses_validation_only": true,
+    "threshold": 0.6
+  },
+  "tasks": {
+    "cls": {
+      "model": "cls_LightGBM",
+      "features": 23,
+      "partitions": {
+        "val": {
+          "rows": 4861,
+          "accuracy": 0.9351985188232874,
+          "f1": 0.8377125193199382,
+          "precision": 0.9259681093394078,
+          "recall": 0.7648165569143932,
+          "roc_auc": 0.941226431498085,
+          "average_precision": 0.897502646467509,
+          "brier_score": 0.05830748121389881,
+          "confusion_matrix": [
+            [
+              3733,
+              65
+            ],
+            [
+              250,
+              813
+            ]
+          ],
+          "onnx_max_abs_difference": 3.8549502934248636e-07
+        },
+        "test": {
+          "rows": 4865,
+          "accuracy": 0.9344295991778007,
+          "f1": 0.8374936321956189,
+          "precision": 0.9153674832962138,
+          "recall": 0.7718309859154929,
+          "roc_auc": 0.9497610575735113,
+          "average_precision": 0.9083848875418217,
+          "brier_score": 0.05526503500191461,
+          "confusion_matrix": [
+            [
+              3724,
+              76
+            ],
+            [
+              243,
+              822
+            ]
+          ],
+          "onnx_max_abs_difference": 3.164468601601911e-07
+        }
+      }
+    },
+    "reg": {
+      "model": "reg_RandomForest",
+      "features": 16,
+      "partitions": {
+        "val": {
+          "rows": 4379,
+          "r2": 0.9079330113616014,
+          "rmse": 0.9812258468739281,
+          "mae": 0.7585871428685472,
+          "onnx_max_abs_difference": 6.101430084726189e-06
+        },
+        "test": {
+          "rows": 4401,
+          "r2": 0.9070127859759008,
+          "rmse": 0.9746115503649951,
+          "mae": 0.7509476594680061,
+          "onnx_max_abs_difference": 6.962471456262165e-06
+        }
+      }
+    }
+  },
+  "clustering": {
+    "rows": 4865,
+    "silhouette": 0.23361116749708763,
+    "davies_bouldin": 4.3600409351923455,
+    "calinski_harabasz": 217.84471726432798,
+    "labels": {
+      "0": "High Value Borrower",
+      "1": "Standard Borrower"
+    },
+    "training_profiles": {
+      "0": {
+        "person_income": 86632.31918850381,
+        "loan_amnt": 13782.662721893492,
+        "person_age": 31.16568047337278
+      },
+      "1": {
+        "person_income": 58999.39219896225,
+        "loan_amnt": 8130.949185900877,
+        "person_age": 26.522633744855966
+      }
+    }
+  },
+  "new_applicant_workflow": {
+    "rows": 4401,
+    "accuracy": 0.9366053169734151,
+    "f1": 0.8428169014084508,
+    "precision": 0.9315068493150684,
+    "recall": 0.7695473251028807,
+    "roc_auc": 0.9485080654355792,
+    "average_precision": 0.9082646733219555,
+    "brier_score": 0.05499458025601014,
+    "confusion_matrix": [
+      [
+        3374,
+        55
+      ],
+      [
+        224,
+        748
+      ]
+    ],
+    "interest_rate": {
+      "rows": 4401,
+      "r2": 0.9070127859759008,
+      "rmse": 0.9746115503649951,
+      "mae": 0.7509476594680061
+    }
+  },
+  "limitations": [
+    "The dataset has been explored previously; this is a controlled rebuild, not independent external validation.",
+    "Grouping identical application-time profiles is a proxy: the public dataset has no borrower identifier.",
+    "Loan grade must already be assigned at prediction time; inferring it from outcomes would leak information.",
+    "No cross-validation performance is claimed for this rebuild; candidates were selected using validation only.",
+    "Model estimates and illustrative approval rules are not a certified lending policy or a causal explanation.",
+    "Group isolation prevents matching profiles crossing partitions; it cannot prove absence of unknown source-data leakage."
+  ]
+}

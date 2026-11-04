@@ -53,7 +53,7 @@ class LauncherTests(unittest.TestCase):
         with patch('start_space.subprocess.Popen', side_effect=[api, ui]) as popen, \
              patch('start_space.signal.signal'), \
              patch('start_space.sys.argv', ['start_space.py']), \
-             patch.dict('os.environ', {'API_URL': 'https://old-api.hf.space'}):
+             patch.dict('os.environ', {'API_URL': 'https://old-api.hf.space', 'LOAN_API_PORT': '8000'}):
             self.assertEqual(start_space.main(), 7)
         ui.terminate.assert_called_once()
         self.assertEqual(popen.call_args.kwargs['env']['API_URL'], 'http://127.0.0.1:8000')

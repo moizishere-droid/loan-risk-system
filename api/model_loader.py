@@ -5,12 +5,12 @@ import shap
 import pandas as pd
 import onnxruntime as rt
 
-import warnings
-warnings.filterwarnings('ignore')
+from src.preprocessing_pipeline import NotebookPreprocessor
+from src.feature_engineering_pipeline import NotebookFeatureEngineer
 
 
 # PATHS
-BASE_DIR  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if '__file__' in globals() else os.getcwd()
 ONNX_DIR  = os.path.join(BASE_DIR, 'models_onnx')
 MODEL_DIR = os.path.join(BASE_DIR, 'models')
 DATA_DIR  = os.path.join(BASE_DIR, 'data', 'engineered_data')
@@ -49,23 +49,27 @@ def load_all_models():
     global _cls_features, _reg_features
     global _loaded
 
+    _loaded = False
     print("Loading models...")
+    options = rt.SessionOptions()
+    options.intra_op_num_threads = 2
+    options.inter_op_num_threads = 1
+    options.log_severity_level = 3
 
     # ONNX sessions
-    _cls_session     = rt.InferenceSession(os.path.join(ONNX_DIR, 'cls_LightGBM.onnx'))
-    _reg_session     = rt.InferenceSession(os.path.join(ONNX_DIR, 'reg_RandomForest.onnx'))
-    _cluster_session = rt.InferenceSession(os.path.join(ONNX_DIR, 'cluster_GMM.onnx'))
+    _cls_session     = rt.InferenceSession(os.path.join(ONNX_DIR, 'cls_LightGBM.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
+    _reg_session     = rt.InferenceSession(os.path.join(ONNX_DIR, 'reg_RandomForest.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
+    _cluster_session = rt.InferenceSession(os.path.join(ONNX_DIR, 'cluster_GMM.onnx'), sess_options=options, providers=['CPUExecutionProvider'])
     print(" DONE --> ONNX sessions loaded")
 
-    # Preprocessing pipelines
-    _cls_pipeline = joblib.load(os.path.join(MODEL_DIR, 'Production_pipelines', 'cls_pipeline.joblib'))
-    _reg_pipeline = joblib.load(os.path.join(MODEL_DIR, 'Production_pipelines', 'reg_pipeline.joblib'))
-    print(" DONE --> Preprocessing pipelines loaded")
-
-    # FE pipelines
-    _cls_fe_pipeline = joblib.load(os.path.join(MODEL_DIR, 'Production_pipelines', 'cls_fe_pipeline.joblib'))
-    _reg_fe_pipeline = joblib.load(os.path.join(MODEL_DIR, 'Production_pipelines', 'reg_fe_pipeline.joblib'))
-    print(" DONE --> FE pipelines loaded")
+    # Use the exact fitted transformers from notebooks 05 and 06.
+    pre = joblib.load(os.path.join(MODEL_DIR, 'Notebook_pipelines', 'preprocessing_pipeline.joblib'))
+    fe = joblib.load(os.path.join(MODEL_DIR, 'Notebook_pipelines', 'fe_pipeline.joblib'))
+    _cls_pipeline = NotebookPreprocessor(pre, 'cls')
+    _reg_pipeline = NotebookPreprocessor(pre, 'reg')
+    _cls_fe_pipeline = NotebookFeatureEngineer(fe, 'cls')
+    _reg_fe_pipeline = NotebookFeatureEngineer(fe, 'reg')
+    print('DONE --> Notebook-verified preprocessing and feature engineering loaded')
 
     # Feature lists
     with open(os.path.join(MODEL_DIR, 'Project_Parameter_Files/feature_lists.json'), 'r') as f:
@@ -82,8 +86,8 @@ def load_all_models():
     cls_model    = joblib.load(os.path.join(MODEL_DIR, 'Final_Models', 'cls_LightGBM.joblib'))
     reg_model    = joblib.load(os.path.join(MODEL_DIR, 'Final_Models', 'reg_RandomForest.joblib'))
 
-    _cls_explainer = shap.TreeExplainer(cls_model, X_train_cls)
-    _reg_explainer = shap.TreeExplainer(reg_model, X_train_reg)
+    _cls_explainer = shap.TreeExplainer(cls_model, X_train_cls.sample(n=min(100, len(X_train_cls)), random_state=42))
+    _reg_explainer = shap.TreeExplainer(reg_model, X_train_reg.sample(n=min(100, len(X_train_reg)), random_state=42))
     print("DONE --> SHAP explainers loaded")
 
     _loaded = True

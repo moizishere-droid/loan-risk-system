@@ -1,0 +1,12 @@
+{
+  "cls": {
+    "training_rows": 22682,
+    "scaler_fit_rows": 22682,
+    "features": 23
+  },
+  "reg": {
+    "training_rows": 20534,
+    "scaler_fit_rows": 20534,
+    "features": 16
+  }
+}

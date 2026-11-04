@@ -1,48 +1,7 @@
-# Docker setup
+# Current deployment
 
-The project has one Dockerfile shared by local Docker Compose and Hugging Face.
+A shared root Dockerfile runs Streamlit publicly on 7860 and FastAPI privately on 8000 as a non-root user. It bundles the small fitted notebook transformers, feature schema, selected metadata and SHA-256 manifest. Runtime downloads are pinned to the exact model commit returned by the user's upload and reject mismatched cached files. Public training data is not downloaded at startup.
 
-## Local laptop
+Local Compose adds PostgreSQL 15 and a persistent volume. Hugging Face uses external PostgreSQL credentials supplied as Secrets. `.env`, virtual environments, large local models/data and caches are excluded from the image/source push. Documentation and notebook code remain reviewable in the repositories.
 
-Docker Desktop must be running. From the repository root:
-
-```powershell
-docker compose up --build
-```
-
-Open http://localhost:7860. Compose starts:
-
-- `app`: Streamlit and its private FastAPI service using the root Dockerfile.
-- `db`: PostgreSQL 15 with the persistent `postgres_data` volume.
-
-Local database settings default to postgres/localdev/loan_risk_db. Optional
-DB_USER, DB_PASSWORD, and DB_NAME values in .env override them. Compose ignores
-DATABASE_URL so an existing Neon configuration does not replace its local DB.
-Only port 7860 is published; APP_PORT can change that host port.
-
-Stop while preserving records:
-
-```powershell
-docker compose down
-```
-
-Existing populated database volumes need their original database credentials.
-
-## Hugging Face
-
-The Space builds the same root Dockerfile and exposes Streamlit on port 7860.
-FastAPI runs privately on 127.0.0.1:8000. DATABASE_URL is supplied as a Secret
-for the external Neon database. PostgreSQL is not run inside the Space.
-
-## Dependencies and startup
-
-The Dockerfile installs requirements.txt. requirements-dev.txt is optional for
-training, notebooks, and development; it includes requirements.txt.
-
-start_space.py starts Streamlit and the API worker together. The worker downloads
-model assets, initializes tables, and loads models. The frontend polls API
-health and enables operations only when models and the database are ready.
-The image runs as a non-root user and excludes .env, local datasets, virtual
-environments, and model files from its build context.
-
-See README.md and SINGLE_SPACE_GUIDE.md for the full commands and file structure.
+Start Docker Desktop before `docker compose up --build`; stop with `docker compose down`. The Docker daemon was unavailable in this session, so native Python execution was verified but container execution is not claimed. See `PUBLISH_COMMANDS.md` for the model → GitHub → Space publishing sequence.

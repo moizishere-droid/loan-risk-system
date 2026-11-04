@@ -1,73 +1,52 @@
-"""
-download_models.py
-Downloads all model files from Hugging Face Hub at container startup.
-Called by Dockerfile.api before starting uvicorn.
-"""
-
+"""Download exactly the model release recorded in the artifact manifest."""
+import hashlib
+import json
 import os
 from pathlib import Path
 from dotenv import load_dotenv
 from huggingface_hub import hf_hub_download
 
-BASE_DIR = Path(__file__).resolve().parent
-load_dotenv(BASE_DIR / ".env")
-
-REPO_ID   = "Abdulmoiz123/loan-risk-models"
-REPO_TYPE = "model"
-HF_TOKEN  = os.getenv("HF_TOKEN")  # optional for a public model repository
+BASE_DIR=Path(__file__).resolve().parent
+load_dotenv(BASE_DIR/'.env')
+MANIFEST_PATH=BASE_DIR/'models/artifact_manifest.json'
 
 
-# Files to download — (repo path, local path)
-FILES = [
-    # ONNX models
-    ("models_onnx/cls_LightGBM.onnx",                        "models_onnx/cls_LightGBM.onnx"),
-    ("models_onnx/reg_RandomForest.onnx",                     "models_onnx/reg_RandomForest.onnx"),
-    ("models_onnx/cluster_GMM.onnx",                          "models_onnx/cluster_GMM.onnx"),
+def read_manifest():
+    return json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
 
-    # Production pipelines
-    ("models/Production_pipelines/cls_pipeline.joblib",       "models/Production_pipelines/cls_pipeline.joblib"),
-    ("models/Production_pipelines/cls_fe_pipeline.joblib",    "models/Production_pipelines/cls_fe_pipeline.joblib"),
-    ("models/Production_pipelines/reg_pipeline.joblib",       "models/Production_pipelines/reg_pipeline.joblib"),
-    ("models/Production_pipelines/reg_fe_pipeline.joblib",    "models/Production_pipelines/reg_fe_pipeline.joblib"),
 
-    # Final models (for SHAP)
-    ("models/Final_Models/cls_LightGBM.joblib",               "models/Final_Models/cls_LightGBM.joblib"),
-    ("models/Final_Models/reg_RandomForest.joblib",            "models/Final_Models/reg_RandomForest.joblib"),
+FILES=[(p,p) for p,metadata in read_manifest()['files'].items() if metadata['source']=='hub']
 
-    # Feature lists
-    ("models/Project_Parameter_Files/feature_lists.json",     "models/Project_Parameter_Files/feature_lists.json"),
 
-    # Engineered data (SHAP background)
-    ("data/engineered_data/X_train_cls_engineered.csv",       "data/engineered_data/X_train_cls_engineered.csv"),
-    ("data/engineered_data/X_train_reg_engineered.csv",       "data/engineered_data/X_train_reg_engineered.csv"),
-]
+def digest(path):
+    with Path(path).open('rb') as stream:
+        return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
 def download_all():
-    print("Downloading model files from Hugging Face...")
-
-    for repo_path, local_path in FILES:
-        local_path = BASE_DIR / local_path
-        # Skip if already exists
-        if os.path.exists(local_path):
-            print(f"   SKIP  {local_path} (already exists)")
+    manifest=read_manifest()
+    print('Model release:',manifest.get('revision') or 'local-unpublished',flush=True)
+    for name,metadata in manifest['files'].items():
+        if metadata['source']=='training':
             continue
+        destination=BASE_DIR/name
+        if destination.is_file():
+            if digest(destination)!=metadata['sha256']:
+                raise RuntimeError(f'Artifact integrity check failed: {name}. Restore the selected release; do not mix model versions.')
+            print('VERIFIED',name,flush=True)
+            continue
+        if metadata['source']=='bundled':
+            raise FileNotFoundError(f'Required bundled training transformer is missing: {name}')
+        if not manifest.get('revision'):
+            raise RuntimeError('Publish the selected model release with checks/publish_models.py --upload before deploying.')
+        destination.parent.mkdir(parents=True,exist_ok=True)
+        hf_hub_download(repo_id=manifest['repo_id'],repo_type='model',filename=name,
+            revision=manifest['revision'],token=os.getenv('HF_TOKEN') or None,local_dir=str(BASE_DIR))
+        if digest(destination)!=metadata['sha256']:
+            raise RuntimeError(f'Downloaded artifact does not match its manifest: {name}')
+        print('DOWNLOADED AND VERIFIED',name,flush=True)
+    print('All model artifacts verified',flush=True)
 
-        # Create directory if needed
-        os.makedirs(os.path.dirname(local_path), exist_ok=True)
 
-        print(f"   DOWN  {repo_path}")
-        hf_hub_download(
-            repo_id   = REPO_ID,
-            repo_type = REPO_TYPE,
-            filename  = repo_path,
-            token     = HF_TOKEN,
-            local_dir = str(BASE_DIR)
-        )
-        print(f"   DONE  {local_path}")
-
-    print("\n✅ All model files ready")
-
-
-if __name__ == "__main__":
+if __name__=='__main__':
     download_all()
