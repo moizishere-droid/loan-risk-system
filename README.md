@@ -12,13 +12,15 @@ pinned: false
 
 **Assess · Understand · Manage**
 
-A portfolio application combining default-risk classification, interest-rate estimation, borrower segmentation, signed SHAP explanations and account-scoped applicant records. Built by **Abdul Moiz** with Python, LightGBM, scikit-learn, FastAPI, Streamlit, PostgreSQL and ONNX Runtime.
+I built this project to bring loan default prediction, interest-rate estimation and borrower segmentation into one application. It includes SHAP explanations, user accounts and saved applicant records.
+
+The stack is Python, LightGBM, scikit-learn, FastAPI, Streamlit, PostgreSQL and ONNX Runtime.
+
+**Author:** Abdul Moiz
 
 [Application](https://abdulmoiz123-loan-risk-app.hf.space/) · [Model repository](https://huggingface.co/Abdulmoiz123/loan-risk-models) · [GitHub](https://github.com/moizishere-droid/loan-risk-system)
 
-The links point to the deployment destinations. The local rebuilt release must be published using the commands below before those links represent these results.
-
-## Verified current results
+## Results
 
 | Task | Held-out rows | Current result |
 |---|---:|---|
@@ -27,22 +29,22 @@ The links point to the deployment destinations. The local rebuilt release must b
 | Borrower segmentation | 4,865 | Silhouette **0.2336** |
 | New-applicant chain, using a predicted rate | 4,401 | F1 **0.8428**, ROC-AUC **0.9485** |
 
-The shared split uses approximately **70% training, 15% validation and 15% testing by applicant-profile group**, with seed 42. All three final models were retrained. Every candidate was fitted on training data, selected on validation data, and then evaluated on the held-out test partition. The classification threshold was fixed at 0.60 before this rebuild's training.
+I used a shared **70% training, 15% validation and 15% test split by applicant-profile group**, with random seed 42. I fitted the models on training data, compared candidates on validation data and evaluated the selected models on the held-out test partition. I fixed the classification threshold at 0.60 before training.
 
-**Use these current values in the portfolio and résumé.** Earlier scores used different partitions and are not a like-for-like improvement comparison. See [exact results](docs/verification_results.json), [leakage audit](docs/LEAKAGE_AUDIT.md), [experiment comparison](docs/training_experiments.json), and [current status](docs/PROJECT_STATUS.md).
+The full measurements are in [evaluation results](docs/verification_results.json). The [leakage audit](docs/LEAKAGE_AUDIT.md) describes the split and preprocessing checks, and [training experiments](docs/training_experiments.json) records the candidate comparisons. Results from earlier splits are not directly comparable with this table.
 
 ![Current held-out evaluation](docs/figures/evaluation.png)
 
-## Leakage controls
+## How I handled data leakage
 
-- Remove exact duplicates, exclude five impossible-age records, repair chronological inconsistencies, and deduplicate again after deterministic cleaning: 32,581 source rows become **32,408 cleaned records**.
-- Group matching application-time profiles before splitting. Neither outcome (`loan_status`) nor interest-rate target defines a group. **Zero group overlap** across partitions.
-- Use one group assignment for both tasks. Drop missing interest-rate targets only after assignment. No regression target is imputed.
-- Fit imputers, capping bounds, encoders and both scaling stages on training rows only. Independently refit training statistics and compare them during evaluation.
-- Exclude `loan_status` from both final feature sets and `loan_int_rate` from regression features. A constant internal compatibility placeholder is discarded before inference.
-- Select candidates using validation only. No cross-validation score is claimed for this rebuild. Evaluate the new-applicant chain on **4,401 records held out from both models**.
+- I removed duplicates and five impossible-age records, corrected chronological inconsistencies, and checked for duplicates again after cleaning. This reduced 32,581 source rows to **32,408 cleaned records**.
+- I grouped matching application-time profiles before splitting. Neither `loan_status` nor the interest-rate target defines a group. There is **zero matching-profile group overlap** between partitions.
+- Both supervised tasks use the same group assignment. I removed missing interest-rate targets after assigning partitions rather than filling in target values.
+- I fitted imputers, capping bounds, encoders and both scaling stages on training rows only. The evaluation code independently refits these statistics and checks that they match.
+- `loan_status` is excluded from both final feature sets, and `loan_int_rate` is excluded from regression features. An internal constant compatibility field is discarded before it reaches the model.
+- I selected candidates using validation data only. The new-applicant workflow is evaluated on **4,401 records held out from both models**. I do not report a cross-validation score for this run.
 
-These are results from a controlled rebuild of a previously explored public dataset, not an independent external validation. The dataset has no borrower IDs: exact application-time profile grouping prevents matching profiles crossing partitions but cannot prove that different profiles belong to different real people. Loan grade must already be assigned when the system is used. Scores do not establish fairness, causality, calibration for a bank, or future economic performance.
+I had already explored this public dataset before this training run, so I treat these results as an internal evaluation rather than independent external validation. The dataset has no borrower IDs: exact application-time profile grouping prevents matching profiles crossing partitions but cannot prove that different profiles belong to different real people. Loan grade must already be assigned when the system is used. Scores do not establish fairness, causality, calibration for a bank, or future economic performance.
 
 ## Application
 
@@ -62,13 +64,19 @@ flowchart TD
 
 The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQL remains external. Passwords are salted PBKDF2 hashes; stored session tokens are hashed, expire after 24 hours and are revoked on logout. There is no email verification or password recovery. The model-metadata table exists, but automatic model registration and monitoring are not implemented.
 
-## Notebook → source → documentation
+## My workflow
 
-The numbered notebooks contain current executed experiments and assertions. Verified source cells carry `export_to` metadata; `checks/check_notebook_sources.py` checks **16 exact notebook/source matches**. [The workflow report](docs/0_Workflow.md) maps the phases. Runtime artifacts have one current filename each; no alternate deployable copy is maintained.
+I started with experiments in the numbered notebooks. After checking the results cell by cell, I moved the verified code into source files and documented the process and decisions in `docs/`.
 
-## Local verification
+Exported notebook cells have `export_to` metadata. The script `checks/check_notebook_sources.py` checks **16 notebook/source matches**, which helps me keep the experiments and reusable code consistent. The [workflow report](docs/0_Workflow.md) maps the phases.
 
-Use Python **3.11**. The existing local environment and model/data files are already prepared. From PowerShell in the project root:
+## Run locally
+
+Use Python **3.11**. Create a virtual environment, install `requirements.txt` and configure PostgreSQL through `.env`. For notebooks, training and the full development checks, install `requirements-dev.txt` instead.
+
+Copy `.env.example` to `.env` only if an `.env` file does not already exist. Set `DATABASE_URL` to a reachable PostgreSQL database. The startup script downloads the runtime models recorded in the manifest.
+
+From PowerShell in the project root, the verification commands are:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s checks -p "test_*.py"
@@ -77,7 +85,7 @@ Use Python **3.11**. The existing local environment and model/data files are alr
 .\.venv\Scripts\python.exe checks/smoke_single_space.py
 ```
 
-The integration check uses temporary free ports and a temporary SQLite database; it does not write to Neon. PostgreSQL connectivity was separately checked using `SELECT 1`. Test results are recorded in [application_checks.json](docs/application_checks.json).
+The integration check uses temporary free ports and a temporary SQLite database, so it does not change the configured PostgreSQL database. Test results are recorded in [application_checks.json](docs/application_checks.json). Model evaluation also requires the training and test data from the model repository.
 
 To start the real app with the configured PostgreSQL connection:
 
@@ -87,27 +95,21 @@ To start the real app with the configured PostgreSQL connection:
 
 Open [localhost:7860](http://localhost:7860). If another service owns port 8000, set `$env:LOAN_API_PORT='18080'` before starting. Stop with Ctrl+C.
 
-For a Docker cold start, publish the current model release first. Start Docker Desktop, then run `docker compose up --build`. Open port 7860. Stop with `docker compose down`, which preserves the database volume. Container execution could not be checked in this session because the Docker daemon was unavailable.
+For Docker, start Docker Desktop and run `docker compose up --build`. Open port 7860. Stop with `docker compose down`, which preserves the database volume. The image downloads the model release pinned in the manifest.
 
-## Publish this release yourself
+## Deployment
 
-Do not commit `.env`, credentials, virtual environments, downloaded caches or large dataset/model files to GitHub. The current ignore rules separate those from the source repository. Configure `HF_TOKEN` and the PostgreSQL `DATABASE_URL` in your existing local `.env`; the helpers read those without printing their values.
+I host the application in one Hugging Face Docker Space. Streamlit is exposed on port 7860, and FastAPI runs privately inside the same container. PostgreSQL is hosted separately, while the model files and reproducibility data are stored in the model repository.
 
-1. Run `python checks/publish_models.py` to review the selected assets.
-2. Run `python checks/publish_models.py --upload` to replace model/data files at their current Hugging Face paths, remove four superseded production pipelines, and write the returned commit ID into the local artifact manifest.
-3. Commit and push the source, notebooks, docs, small fitted notebook transformers and updated manifest to GitHub.
-4. Run `python checks/deploy_space.py --upload` to upload the application and set Space Secrets.
-5. Run `python checks/verify_space.py`, then review the live app yourself.
+The deployment uses `models/artifact_manifest.json` to pin model downloads to a specific Hub commit and verify SHA-256 hashes. The small fitted notebook transformers ship with the application code. Training-only data is available for reproduction but is not downloaded during app startup.
 
-See [PUBLISH_COMMANDS.md](docs/PUBLISH_COMMANDS.md) for exact PowerShell commands. Nothing was published automatically. Replacing files removes the old active files; normal Git/Hugging Face revision history is retained.
-
-The manifest records SHA-256 hashes and pins runtime downloads to the exact uploaded model commit. Startup rejects mismatched cached artifacts. Small fitted notebook transformers ship with the code. Public training artifacts are uploaded for reproducibility but are not downloaded at app startup.
+The repository includes separate helpers for model uploads, Space deployment and live startup verification. Their commands and required environment settings are documented in the [deployment guide](docs/PUBLISH_COMMANDS.md). Credentials belong in local environment settings or Space Secrets, never in the source repository.
 
 ## Reproduction
 
-For a new environment, create a Python 3.11 virtual environment and install `requirements-dev.txt`. The original public CSV, cleaned CSV, split assignments, raw splits, processed splits, engineered splits and fitted artifacts are included in the selected model-upload manifest. After publishing, these can be retrieved from the model repository. Reuse the recorded release for evaluation.
+For a new environment, create a Python 3.11 virtual environment and install `requirements-dev.txt`. The original public CSV, cleaned CSV, split assignments, raw splits, processed splits, engineered splits and fitted artifacts are included in the selected model-upload manifest. These files are available in the model repository. Use the matching model release and data when reproducing the evaluation.
 
-To deliberately retrain and replace local artifacts, run `python checks/reproduce.py --train`. It performs shared splitting, training-only fitting, baseline comparison, validation selection, ONNX export, evaluation, metadata, explanations and manifest regeneration. Republish the model release and app afterward. Retraining is not needed before publishing this already verified local release.
+To retrain the project, stop any running copy of the application and run `python checks/reproduce.py --train`. It performs shared splitting, training-only fitting, baseline comparison, validation selection, ONNX export, evaluation, metadata, explanations and manifest regeneration. This replaces the local fitted artifacts and regenerates the manifest. Publishing a retrained model also requires updating the application to use its new model commit.
 
 ## API
 
@@ -117,4 +119,4 @@ To deliberately retrain and replace local artifacts, run `python checks/reproduc
 
 The original [Credit Risk Dataset](https://www.kaggle.com/datasets/laotse/credit-risk-dataset) contains 32,581 rows and 12 columns. Dataset provenance and checksums are recorded in [3_data.md](docs/3_data.md). Code is licensed under MIT; dataset licensing remains with its source.
 
-The export applies the threshold-floor correction documented in the [onnxmltools changelog](https://github.com/onnx/onnxmltools/blob/main/CHANGELOGS.md) to stable converter 1.16.0. Full validation/test parity is checked, not just a sample. The correction is stored in `src/export_onnx.py`; no installed library is patched.
+During ONNX verification, I found a LightGBM threshold-rounding difference in converter 1.16.0. The export code applies the correction described in the [onnxmltools changelog](https://github.com/onnx/onnxmltools/blob/main/CHANGELOGS.md). I checked numerical agreement across the full validation and test partitions. The implementation is in `src/export_onnx.py`.
