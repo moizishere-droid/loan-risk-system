@@ -1,14 +1,38 @@
-# Current held-out evaluation
+# Phase 11 · Held-out model evaluation
 
-| Task | Held-out rows | Current result |
-|---|---:|---|
-| Default classification | 4,865 | F1 **0.8375**, ROC-AUC **0.9498**, accuracy **93.44%** |
-| Interest-rate regression | 4,401 | R² **0.9070**, RMSE **0.9746 percentage points**, MAE **0.7509 percentage points** |
-| Borrower segmentation | 4,865 | Silhouette **0.2336** |
-| New-applicant chain, using a predicted rate | 4,401 | F1 **0.8428**, ROC-AUC **0.9485** |
+**Project** Loan Risk Assessment System · **Author** Abdul Moiz
 
-The classifier uses a supplied/observed rate for the full 4,865-row classification test. The new-applicant workflow uses a predicted rate on the shared 4,401-row cohort. Those are different cohorts and should not be presented as a direct gain from chaining.
+## 1. Objective and verification procedure
 
-All exact values, confusion matrices, AP, Brier score, ONNX errors and assertions are in `verification_results.json`. Regression error is measured in interest-rate percentage points. R² is explained variance, not exact-prediction accuracy. The full source and deployed models agree to <0.000001 probability error and <0.00001 percentage-point regression error on validation/test.
+Notebook 09 and [evaluation source](../src/evaluate.py) score the selected ONNX artifacts. Evaluation reconstructs profile groups, checks split rows and target alignment, independently refits preprocessing and feature-scaling statistics on training, checks ordered engineered features, and compares native and ONNX outputs on validation and test for both supervised models.
 
-These are results from a controlled rebuild of a previously explored public dataset, not an independent external validation. The dataset has no borrower IDs: exact application-time profile grouping prevents matching profiles crossing partitions but cannot prove that different profiles belong to different real people. Loan grade must already be assigned when the system is used. Scores do not establish fairness, causality, calibration for a bank, or future economic performance.
+## 2. Classification results
+
+| Cohort | Rows | Accuracy | Precision | Recall | F1 | ROC-AUC | Average precision | Brier |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Classification validation | 4,861 | 93.52% | 0.9260 | 0.7648 | 0.8377 | 0.9412 | 0.8975 | 0.0583 |
+| Classification test | 4,865 | 93.44% | 0.9154 | 0.7718 | 0.8375 | 0.9498 | 0.9084 | 0.0553 |
+| Predicted-rate chain test | 4,401 | 93.66% | 0.9315 | 0.7695 | 0.8428 | 0.9485 | 0.9083 | 0.0550 |
+
+The fixed 0.60 threshold yields the following counts. The standalone evaluation uses the recorded rate with fitted imputation for missing values. The chain substitutes an ONNX-predicted rate on the known-rate subset held out from both models. Its different cohort prevents a direct gain claim versus the full standalone test.
+
+| Cohort | True negative | False positive | False negative | True positive |
+| --- | ---: | ---: | ---: | ---: |
+| Classification validation | 3,733 | 65 | 250 | 813 |
+| Classification test | 3,724 | 76 | 243 | 822 |
+| Predicted-rate chain test | 3,374 | 55 | 224 | 748 |
+
+## 3. Rate and segmentation results
+
+| Rate cohort | Rows | R² | RMSE (pp) | MAE (pp) |
+| --- | ---: | ---: | ---: | ---: |
+| Validation | 4,379 | 0.9079 | 0.9812 | 0.7586 |
+| Test | 4,401 | 0.9070 | 0.9746 | 0.7509 |
+
+R² is relative to predicting the cohort mean under squared error. RMSE and MAE quantify actual rate error in percentage points. GMM test silhouette is 0.2336, Davies–Bouldin 4.3600, and Calinski–Harabasz 217.8447 over 4,865 rows.
+
+## 4. Interpretation and saved evidence
+
+The selected estimator decisions were made on validation. This previously explored public data supports an internal holdout result. It lacks verified borrower IDs and independent evidence of grade availability. The measurements do not establish external generalization, fairness, or production calibration.
+
+[Exact evaluation and assertions](verification_results.json), [evaluation plots](figures/evaluation.png), [ONNX parity checks](14_onnx_conversion_report.md), and [leakage audit](LEAKAGE_AUDIT.md).

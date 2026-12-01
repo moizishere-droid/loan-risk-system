@@ -1,7 +1,34 @@
-# Current verification
+# Phase 18 · Verification and testing
 
-Run `python -m unittest discover -s checks -p "test_*.py"`: 24 account, validation, artifact integrity, UI and launcher checks. Run `python checks/check_notebook_sources.py`: 16 exported source matches. Run `python -m src.evaluate`: group/target/training-statistics/input/ONNX assertions and current metrics. Run `python checks/smoke_single_space.py`: actual ONNX and SHAP, both servers, registration, both prediction flows, persistence, lookup and deletion against a temporary SQLite database.
+**Project** Loan Risk Assessment System · **Author** Abdul Moiz
 
-The integration harness chooses free ports and requests supervisor shutdown through a private stop file, preserving existing services. An earlier Windows process-tree cleanup attempt failed; the harness was corrected to shut down its own services gracefully. Only successful current check output is recorded in `application_checks.json`.
+## 1. Objective
 
-PostgreSQL reachability was checked with SELECT 1. Docker execution and the newly published live deployment still require the user's environment/publishing steps. No unperformed browser sweep, deployment check or external benchmark is claimed.
+Verify notebook-to-source agreement, data and model integrity, and actual application behavior before packaging the release. Use local services and disposable records for end-to-end checks.
+
+## 2. Test layers and evidence
+
+| Layer | What is checked | Recorded outcome |
+| --- | --- | --- |
+| Unit and UI tests | Account ownership, rollback, deletion, request validation, manifest behavior, Streamlit screens and supervisor exit behavior | 24 passing tests |
+| Notebook/source check | Notebook exports match the corresponding reusable Python definitions | 16 matches |
+| Release evaluation | Group isolation, target exclusion/alignment, training-statistics refits, feature reconstruction, full supervised ONNX parity and metrics | Assertions pass and metrics recorded |
+| Integration | API readiness, Streamlit health, registration, four private sections, both ONNX/SHAP workflows, persistence, lookup and deletion | All smoke checks pass |
+| PostgreSQL connectivity | Prior read-only Neon `SELECT 1` | Connectivity verified separately |
+
+## 3. Reproduce the local checks
+
+From the repository root with the development environment and pinned artifacts available:
+
+```powershell
+python -m unittest discover -s checks -p "test_*.py"
+python checks/check_notebook_sources.py
+python -m src.evaluate --report "$env:TEMP/loan-risk-evaluation.json"
+python checks/smoke_single_space.py
+```
+
+The report override writes evaluation results to a temporary location. The integration harness picks temporary ports, overrides `DATABASE_URL` with disposable SQLite, and shuts down its own children through a stop file. The earlier Windows cleanup issue was addressed with that supervisor shutdown path.
+
+## 4. Scope and saved outputs
+
+[Application results](application_checks.json), [model evaluation results](verification_results.json), [integration harness](../checks/smoke_single_space.py), and [notebook verification script](../checks/check_notebook_sources.py). The prior isolated rebuild reproduced the saved evaluation metrics. These checks do not establish browser coverage across all viewports, container execution, throughput, or live hosted behavior.

@@ -1,7 +1,30 @@
-# Current explainability
+# Phase 12 · Model explainability
 
-Notebook 10 and `src/explainability.py` compute reproducible SHAP summaries using 32 training examples and a 50-row training background. See `explainability_results.json` for rankings and sample sizes. These are small descriptive summaries, not a population-wide causal study. Runtime explainers use a deterministic 100-row training background.
+**Project** Loan Risk Assessment System · **Author** Abdul Moiz
 
-The API separates strictly positive and negative contributions. Plain-language explanations state which model factors raise/lower a score; they do not infer that an absent one-hot category describes the applicant, call a value high merely from a feature name, or claim causal effects. Float32 inference inputs match the deployed model contract. Regression SHAP is in percentage-point contributions; classification explanations describe raw model score contributions.
+## 1. Objective and method
 
-Loan grade is a strong interest-rate signal. This is plausible only if it is already lender-assigned at prediction time; provenance is not independently certified. Tail residuals and individual errors remain visible in `figures/evaluation.png`.
+Notebook 10 explains fitted LightGBM and Random Forest with SHAP TreeExplainer. The saved summary uses 32 training examples and a 50-row training background. The API builds explainers with a deterministic 100-row background. SHAP uses the original estimators, while ONNX provides predictions.
+
+## 2. Sample results
+
+| Task | Feature | Mean absolute SHAP |
+| --- | --- | ---: |
+| Classification | Interest rate | 1.0939 |
+| Classification | Income | 0.7224 |
+| Classification | VENTURE indicator | 0.6509 |
+| Classification | Grade × rate | 0.6375 |
+| Regression | Grade | 2.4638 |
+| Regression | Loan-to-age ratio | 0.0554 |
+| Regression | Income per employment year | 0.0456 |
+| Regression | Age × employment | 0.0435 |
+
+Classification explains raw score contributions. Regression contributions are in interest-rate percentage points. Absolute effects summarize magnitude, while signed effects explain an individual prediction relative to its background. Grade leads the sampled regression ranking and must be lender-assigned beforehand.
+
+## 3. API explanation delivery
+
+Separate positive from negative contributions and omit tiny impacts below the displayed precision. Return up to five per direction. The interface shows feature names, values and signed contributions. An absent one-hot category does not describe the applicant. A feature attribution explains model behavior and carries no causal interpretation. The 32-row ranking is descriptive.
+
+## 4. Saved outputs
+
+[Ranking evidence](explainability_results.json), SHAP contributions and expected-value arrays in `models/Project_Parameter_Files/shap_values/`, and [evaluation plots](figures/evaluation.png). See [summary source](../src/explainability.py) and [inference pipeline](../api/pipeline.py).

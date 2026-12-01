@@ -1,9 +1,27 @@
-# Current workflow
+# Project workflow
 
-Notebook → executed checks → matching source → saved evidence/documentation.
+**Project** Loan Risk Assessment System · **Author** Abdul Moiz
 
-01 collects the unchanged public CSV. 02 validates it. 03 creates the shared profile-group split. 04 explores training only. 05 fits preprocessing on training. 06 fits engineered-feature scaling on training. 07 compares baselines on validation. 08 retrains and selects candidates on validation. 12 exports and verifies ONNX. 09 performs final held-out evaluation. 10 explains the selected models and creates diagnostic plots. 11 records selected metadata; it does not select on test. 13 verifies the current schema using a temporary database. 14 verifies API inputs and real inference. 15 verifies source agreement, account/UI behavior and real-model integration.
+## 1. Objective
 
-The numbering follows the original project phase names. During a rebuild, export (12) must precede final deployed-format evaluation (09), and metadata recording (11) follows that evaluation. The complete reproducible source orchestration is `checks/reproduce.py --train`.
+Use the numbered notebooks to see each phase in action and the reports below to review its decisions, inputs, and outputs. Reusable definitions live in the source files. Reports use the current shared-profile split and pinned model release.
 
-Run `python checks/check_notebook_sources.py` to check 16 exported source cells against their executed notebook definitions. Notebooks contain one current implementation each; current selected artifacts overwrite their canonical filenames.
+## 2. Phase map
+
+| Phase | Report | Main output |
+| --- | --- | --- |
+| 1–2 | [Project overview](1_Project_Overall.md), [problem framing](2_Problem_Framing.md) | Tasks, assumptions, and application workflows |
+| 3–5 | [Data](3_data.md), [validation](4_validation_report.md), [splitting](5_splitting_report.md) | Raw audit, cleaned rows, and shared train/validation/test assignments |
+| 6–8 | [EDA](6_eda_report.md), [preprocessing](7_preprocessing_report.md), [feature engineering](8_feature_engineering_report.md) | Training profile, fitted transforms, and ordered model matrices |
+| 9–10 | [Baselines](9_baseline_model_report.md), [training](10_model_training_report.md) | Validation comparisons and selected fitted estimators |
+| 11–14 | [Evaluation](11_model_evaluation_report.md), [explainability](12_model_explainability_report.md), [selection](13_model_selection_report.md), [ONNX](14_onnx_conversion_report.md) | Held-out scores, SHAP, selected metadata, and portable graphs |
+| 15–17 | [Database](15_database_report.md), [API](16_api_report.md), [frontend](17_frontend_report.md) | Accounts, inference and persistence, and browser workflows |
+| 18–19 | [Testing](18_testing_report.md), [deployment](19_docker_report.md) | Verification results and hosting configuration |
+
+## 3. Execution order
+
+Notebooks 01–08 cover collection through training. During a rebuild, notebook 12's export logic must run before notebook 09's final ONNX evaluation. Notebook 10 explains the selected models. Notebook 11 records the choices and metrics after selection. Notebooks 13–15 verify the database, API, and integrated application.
+
+## 4. Reproduction and verification
+
+Run `python checks/check_notebook_sources.py` to verify 16 exported notebook definitions against reusable source. To rebuild in an isolated checkout with the original CSV, use `python checks/reproduce.py --train`. That command writes splits, transforms, selected models, ONNX graphs, evaluation, explanations, and a refreshed manifest. Source agreement and data/model verification are distinct checks. See [testing](18_testing_report.md) for both.
