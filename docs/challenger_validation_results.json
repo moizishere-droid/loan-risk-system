@@ -1,0 +1,536 @@
+{
+  "protocol": "Existing grouped engineered train and validation splits; no test evaluation",
+  "threshold": 0.6,
+  "seed": 42,
+  "versions": {
+    "lightgbm": "3.3.5",
+    "scikit-learn": "1.3.2"
+  },
+  "unavailable_packages": {
+    "xgboost": "No module named 'xgboost'",
+    "catboost": "No module named 'catboost'"
+  },
+  "classification": {
+    "training_rows": 22682,
+    "validation_rows": 4861,
+    "feature_count": 23,
+    "selection_metric": "f1",
+    "incumbent": {
+      "family": "LightGBM",
+      "metrics": {
+        "f1": 0.8377125193199382,
+        "precision": 0.9259681093394078,
+        "recall": 0.7648165569143932,
+        "roc_auc": 0.9412264314980849,
+        "average_precision": 0.8975026464675089
+      }
+    },
+    "best_by_family": {
+      "Random Forest": {
+        "family": "Random Forest",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "f1": 0.8103448275862069,
+          "precision": 0.9482976040353089,
+          "recall": 0.7074317968015051,
+          "roc_auc": 0.9259209308062818,
+          "average_precision": 0.877290113878874
+        }
+      },
+      "Extra Trees": {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "f1": 0.8122270742358078,
+          "precision": 0.9674902470741222,
+          "recall": 0.6999059266227657,
+          "roc_auc": 0.9260943151245122,
+          "average_precision": 0.8757190138875702
+        }
+      },
+      "Histogram Gradient Boosting": {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.1,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "f1": 0.8338493292053663,
+          "precision": 0.9234285714285714,
+          "recall": 0.7601128880526811,
+          "roc_auc": 0.9392607487131168,
+          "average_precision": 0.8941503251915321
+        }
+      }
+    },
+    "candidates": [
+      {
+        "family": "Random Forest",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "f1": 0.7991169977924945,
+          "precision": 0.9666221628838452,
+          "recall": 0.6810912511759172,
+          "roc_auc": 0.9252017574234496,
+          "average_precision": 0.8765124355477163
+        }
+      },
+      {
+        "family": "Random Forest",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "f1": 0.8002165674066052,
+          "precision": 0.9426020408163265,
+          "recall": 0.6952022577610536,
+          "roc_auc": 0.9215807497831457,
+          "average_precision": 0.8681025947499952
+        }
+      },
+      {
+        "family": "Random Forest",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "f1": 0.8050521691378365,
+          "precision": 0.9670184696569921,
+          "recall": 0.6895578551269991,
+          "roc_auc": 0.9271520833116603,
+          "average_precision": 0.8794656092623989
+        }
+      },
+      {
+        "family": "Random Forest",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "f1": 0.8103448275862069,
+          "precision": 0.9482976040353089,
+          "recall": 0.7074317968015051,
+          "roc_auc": 0.9259209308062818,
+          "average_precision": 0.877290113878874
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "f1": 0.776624795193883,
+          "precision": 0.92578125,
+          "recall": 0.6688617121354656,
+          "roc_auc": 0.9203707749337796,
+          "average_precision": 0.8573285952630572
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "f1": 0.7543679342240492,
+          "precision": 0.8312570781426953,
+          "recall": 0.6904985888993415,
+          "roc_auc": 0.9124067378136832,
+          "average_precision": 0.8397404170485703
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "f1": 0.8122270742358078,
+          "precision": 0.9674902470741222,
+          "recall": 0.6999059266227657,
+          "roc_auc": 0.9260943151245122,
+          "average_precision": 0.8757190138875702
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "f1": 0.8113917248790972,
+          "precision": 0.9461152882205514,
+          "recall": 0.7102539981185324,
+          "roc_auc": 0.9253508679371278,
+          "average_precision": 0.8745270353731376
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.05,
+          "max_leaf_nodes": 15
+        },
+        "metrics": {
+          "f1": 0.8094504365690807,
+          "precision": 0.8914027149321267,
+          "recall": 0.7412982126058325,
+          "roc_auc": 0.9339115948038206,
+          "average_precision": 0.8832998528695155
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.05,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "f1": 0.8235897435897436,
+          "precision": 0.9052987598647125,
+          "recall": 0.7554092191909689,
+          "roc_auc": 0.9352907432094032,
+          "average_precision": 0.8891043693139982
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.1,
+          "max_leaf_nodes": 15
+        },
+        "metrics": {
+          "f1": 0.8238897396630934,
+          "precision": 0.9006696428571429,
+          "recall": 0.7591721542803387,
+          "roc_auc": 0.9368853835533582,
+          "average_precision": 0.8890250003293294
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.1,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "f1": 0.8338493292053663,
+          "precision": 0.9234285714285714,
+          "recall": 0.7601128880526811,
+          "roc_auc": 0.9392607487131168,
+          "average_precision": 0.8941503251915321
+        }
+      }
+    ]
+  },
+  "regression": {
+    "training_rows": 20534,
+    "validation_rows": 4379,
+    "feature_count": 16,
+    "selection_metric": "r2",
+    "incumbent": {
+      "family": "Random Forest",
+      "metrics": {
+        "r2": 0.9079330113290007,
+        "rmse": 0.9812258470476531,
+        "mae": 0.7585871483607882
+      }
+    },
+    "best_by_family": {
+      "Extra Trees": {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "r2": 0.9076173524115769,
+          "rmse": 0.982906512732038,
+          "mae": 0.7579593742888642
+        }
+      },
+      "Histogram Gradient Boosting": {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.05,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "r2": 0.9065023285661511,
+          "rmse": 0.9888203778716,
+          "mae": 0.7744825140368496
+        }
+      },
+      "LightGBM": {
+        "family": "LightGBM",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "verbosity": -1,
+          "n_estimators": 300,
+          "learning_rate": 0.05,
+          "num_leaves": 31
+        },
+        "metrics": {
+          "r2": 0.9064668652718556,
+          "rmse": 0.9890078879078473,
+          "mae": 0.7754951322824042
+        }
+      }
+    },
+    "candidates": [
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "r2": 0.9076173524115769,
+          "rmse": 0.982906512732038,
+          "mae": 0.7579593742888642
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": "sqrt",
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "r2": 0.9035555539821172,
+          "rmse": 1.0042818683638899,
+          "mae": 0.7797871978885423
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 2
+        },
+        "metrics": {
+          "r2": 0.9052753731918312,
+          "rmse": 0.9952872987987444,
+          "mae": 0.7568328157208234
+        }
+      },
+      {
+        "family": "Extra Trees",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "n_estimators": 200,
+          "max_features": 1.0,
+          "min_samples_leaf": 6
+        },
+        "metrics": {
+          "r2": 0.9068605705874802,
+          "rmse": 0.9869241970509676,
+          "mae": 0.7715528599768041
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.05,
+          "max_leaf_nodes": 15
+        },
+        "metrics": {
+          "r2": 0.9063951890471459,
+          "rmse": 0.9893867631387833,
+          "mae": 0.7768530578060225
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.05,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "r2": 0.9065023285661511,
+          "rmse": 0.9888203778716,
+          "mae": 0.7744825140368496
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.1,
+          "max_leaf_nodes": 15
+        },
+        "metrics": {
+          "r2": 0.9059767442653283,
+          "rmse": 0.9915957418844824,
+          "mae": 0.7782890802833793
+        }
+      },
+      {
+        "family": "Histogram Gradient Boosting",
+        "parameters": {
+          "early_stopping": false,
+          "random_state": 42,
+          "max_iter": 300,
+          "learning_rate": 0.1,
+          "max_leaf_nodes": 31
+        },
+        "metrics": {
+          "r2": 0.9059120401029588,
+          "rmse": 0.9919368773665594,
+          "mae": 0.777054445376467
+        }
+      },
+      {
+        "family": "LightGBM",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "verbosity": -1,
+          "n_estimators": 300,
+          "learning_rate": 0.05,
+          "num_leaves": 15
+        },
+        "metrics": {
+          "r2": 0.9063980831642868,
+          "rmse": 0.9893714678601837,
+          "mae": 0.7762005512113247
+        }
+      },
+      {
+        "family": "LightGBM",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "verbosity": -1,
+          "n_estimators": 300,
+          "learning_rate": 0.05,
+          "num_leaves": 31
+        },
+        "metrics": {
+          "r2": 0.9064668652718556,
+          "rmse": 0.9890078879078473,
+          "mae": 0.7754951322824042
+        }
+      },
+      {
+        "family": "LightGBM",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "verbosity": -1,
+          "n_estimators": 300,
+          "learning_rate": 0.1,
+          "num_leaves": 15
+        },
+        "metrics": {
+          "r2": 0.9059947551349595,
+          "rmse": 0.9915007634833559,
+          "mae": 0.7782368758503397
+        }
+      },
+      {
+        "family": "LightGBM",
+        "parameters": {
+          "n_jobs": 2,
+          "random_state": 42,
+          "verbosity": -1,
+          "n_estimators": 300,
+          "learning_rate": 0.1,
+          "num_leaves": 31
+        },
+        "metrics": {
+          "r2": 0.9060523362165115,
+          "rmse": 0.991197054729224,
+          "mae": 0.7769758227536613
+        }
+      }
+    ]
+  }
+}

@@ -49,3 +49,37 @@ Fit two GMM components with two initializations, covariance regularization of 0.
 ## 5. Saved outputs and validation scope
 
 The winners are written to `models/Final_Models/` as joblib estimators. [Experiment records](training_experiments.json) preserve exact values and settings. The current run uses a single grouped validation split with fixed candidates. Historical Optuna, cross-validation and model-family results describe earlier experiments. CatBoost is absent from the current comparison.
+
+## 6. Supplemental classification and regression benchmark
+
+This benchmark compares the fitted release models against newly trained challengers on the existing grouped split. The classifiers use the same 23 engineered columns and 4,861 validation rows. The rate models use the same 16 columns and 4,379 validation rows. All challengers fit only training rows, use seed 42, and receive four predetermined settings per family. Classification uses the same balanced training weights and cutoff of 0.60. Regression uses unweighted fits. The incumbent rows are references scored from the fitted release models. The release and challenger searches used different grids.
+
+**Classification:** LightGBM led on validation F1. The closest challenger was Histogram Gradient Boosting (F1 0.8377 vs 0.8338).
+
+| Model | F1 | Precision | Recall | ROC-AUC | Average precision |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LightGBM (deployed) | 0.8377 | 0.9260 | 0.7648 | 0.9412 | 0.8975 |
+| Histogram Gradient Boosting | 0.8338 | 0.9234 | 0.7601 | 0.9393 | 0.8942 |
+| Extra Trees | 0.8122 | 0.9675 | 0.6999 | 0.9261 | 0.8757 |
+| Random Forest | 0.8103 | 0.9483 | 0.7074 | 0.9259 | 0.8773 |
+
+**Rate estimation:** Random Forest led on validation R². The closest challenger was Extra Trees (R² 0.9079 vs 0.9076).
+
+| Model | R² | RMSE (pp) | MAE (pp) |
+| --- | ---: | ---: | ---: |
+| Random Forest (deployed) | 0.9079 | 0.9812 | 0.7586 |
+| Extra Trees | 0.9076 | 0.9829 | 0.7580 |
+| Histogram Gradient Boosting | 0.9065 | 0.9888 | 0.7745 |
+| LightGBM | 0.9065 | 0.9890 | 0.7755 |
+
+Extra Trees had a slightly lower validation MAE than the deployed Random Forest (0.7580 vs 0.7586 pp). Random Forest led on the primary selection metric, R², and had lower RMSE.
+
+The challenger tables show each family's best candidate by validation F1 or R². RMSE and MAE measure percentage points. These are validation results from a single split. The benchmark does not read test rows, save contenders, or replace deployment artifacts. A change of incumbent would require separate evaluation and export checks.
+
+XGBoost and CatBoost could not be imported in the benchmark environment. PyPI was blocked when installing the missing dependencies, so there is no current-split result for those families.
+
+[Full settings and results](challenger_validation_results.json) · [Benchmark script](../checks/benchmark_challengers.py)
+
+```powershell
+python checks/benchmark_challengers.py --output docs/challenger_validation_results.json
+```
