@@ -1,3 +1,6 @@
+from functools import lru_cache
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -22,6 +25,31 @@ from database.database import (
 
 
 router = APIRouter()
+
+# Public reviewers can run either workflow on this fictional profile.
+DEMO_APPLICANT = {
+    'cnic': '99999-0000000-0', 'loan_amnt': 5000, 'loan_grade': 'A',
+    'loan_intent': 'EDUCATION', 'loan_percent_income': 5000 / 65000,
+    'person_income': 65000, 'person_age': 35, 'person_emp_length': 8,
+    'person_home_ownership': 'MORTGAGE', 'cb_person_default_on_file': 'N',
+    'cb_person_cred_hist_length': 10,
+}
+
+
+@lru_cache(maxsize=2)
+def demo_assessment(workflow):
+    if workflow == 'new':
+        result = run_new_applicant(DEMO_APPLICANT.copy())
+    else:
+        result = run_existing_loan({**DEMO_APPLICANT, 'loan_int_rate': 12.0})
+    return {'workflow': result['workflow'], 'regression': None, **result['prediction_data']}
+
+
+@router.get('/demo/assessment/{workflow}', tags=['Portfolio Demo'])
+def portfolio_demo(workflow: Literal['new', 'existing']):
+    if not is_loaded():
+        raise HTTPException(503, 'The assessment service is starting. Please try again.')
+    return demo_assessment(workflow)
 
 
 # DEPENDENCY — DB SESSION

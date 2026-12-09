@@ -188,9 +188,20 @@ class AccountTests(unittest.TestCase):
         with self.sessions() as session:
             self.assertEqual(session.query(db.Prediction).count(), 2)
 
+    def test_portfolio_demo_runs_both_workflows_without_saving(self):
+        for workflow in ('new', 'existing'):
+            response = self.client.get(f'/demo/assessment/{workflow}')
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['regression'] is None, workflow == 'existing')
+        self.assertEqual(self.client.get('/demo/assessment/unknown').status_code, 422)
+        self.assertEqual(self.client.get('/applicant/99999-0000000-0').status_code, 401)
+        with self.sessions() as session:
+            self.assertEqual(session.query(db.Prediction).count(), 0)
+            self.assertEqual(session.query(db.User).count(), 0)
+
     def test_bank_capacity_and_reuse_of_freed_slot(self):
         with self.sessions() as session:
-            for slot in range(1, 11):
+            for slot in range(1, 6):
                 user = db.User(email=f'active{slot}@example.com', full_name='Active Staff',
                                password_hash='unused')
                 session.add(user)
@@ -201,6 +212,8 @@ class AccountTests(unittest.TestCase):
         data = {'email': 'next@example.com', 'password': 'password-123',
                 'full_name': 'New Staff', 'invite_code': code}
         self.assertEqual(self.client.post('/auth/register', json=data).status_code, 409)
+        sixth_slot = self.invite('next@example.com', slot=6)
+        self.assertEqual(self.client.post('/auth/register', json={**data, 'invite_code': sixth_slot}).status_code, 403)
         with self.sessions() as session:
             session.query(db.StaffMembership).filter_by(bank='bank-a', slot=1).one().slot = None
             session.commit()

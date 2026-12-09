@@ -16,7 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['invite', 'deactivate'])
     parser.add_argument('bank', help='Stable bank identifier')
-    parser.add_argument('email', help='Employee work email')
+    parser.add_argument('email', help='Employee email address')
     parser.add_argument('--slot', type=str.upper, choices=STAFF_SLOT_NAMES, help='Named seat for a new invitation')
     args = parser.parse_args()
     bank, email = args.bank.strip().casefold(), args.email.strip().casefold()

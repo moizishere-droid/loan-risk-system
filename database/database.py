@@ -69,7 +69,7 @@ class StaffInvite(Base):
     used_at = Column(DateTime)
 
 
-STAFF_SLOT_NAMES = tuple(f'STAFF-{number:02d}' for number in range(1, 11))
+STAFF_SLOT_NAMES = tuple(f'STAFF-{number:02d}' for number in range(1, 6))
 
 
 class StaffInviteSlot(Base):

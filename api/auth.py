@@ -11,7 +11,9 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database.database import AuthSession, StaffInvite, StaffInviteSlot, StaffMembership, User, get_session
+from database.database import (
+    STAFF_SLOT_NAMES, AuthSession, StaffInvite, StaffInviteSlot, StaffMembership, User, get_session,
+)
 
 router = APIRouter(prefix='/auth', tags=['Accounts'])
 bearer = HTTPBearer(auto_error=False)
@@ -102,9 +104,16 @@ def register(data: Registration, db: Session = Depends(get_db)):
         raise HTTPException(403, 'Invalid, expired or already used staff invitation.')
     invite = db.get(StaffInvite, token_hash)
     reservation = db.get(StaffInviteSlot, token_hash)
-    if reservation is None:
+    if reservation is None or not 1 <= reservation.slot <= len(STAFF_SLOT_NAMES):
         raise HTTPException(403, 'Ask your bank administrator for a new named staff invitation.')
     slot = reservation.slot
+    active = db.query(StaffMembership).filter(
+        StaffMembership.bank == invite.bank, StaffMembership.slot.is_not(None)
+    )
+    # Existing memberships may still occupy slots from the old ten-slot pool.
+    active.order_by(StaffMembership.user_id).with_for_update().all()
+    if active.count() >= len(STAFF_SLOT_NAMES):
+        raise HTTPException(409, 'This bank has reached its active staff limit.')
     if db.query(StaffMembership).filter_by(bank=invite.bank, slot=slot).first():
         raise HTTPException(409, 'This staff slot is already assigned.')
     try:

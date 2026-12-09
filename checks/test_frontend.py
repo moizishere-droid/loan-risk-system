@@ -25,6 +25,9 @@ def fake_request(method, url, **kwargs):
         return response({'status': 'healthy', 'models': {'database': True, 'onnx': True}})
     if url.endswith(('/auth/login', '/auth/register')):
         return response({'token': 'test-token', 'user': USER})
+    if '/demo/assessment/' in url:
+        data = prediction(PAYLOAD, url.endswith('/existing'))
+        return response({'workflow': data['workflow'], **data['prediction_data']})
     if '/predict/' in url:
         data = prediction(kwargs['json'], url.endswith('/existing'))
         return response({'prediction_id': 1, 'workflow': data['workflow'], **data['prediction_data']})
@@ -104,6 +107,19 @@ class FrontendTests(unittest.TestCase):
         self.button('Run assessment →').click().run()
         self.assertFalse(self.ui.exception)
         self.assertTrue(any(m.label == 'Assigned rate' and m.value == '12.00%' for m in self.ui.metric))
+
+    def test_portfolio_demo_opens_without_credentials(self):
+        self.ui.query_params['review'] = '1'
+        del self.ui.session_state['page']
+        self.ui.run()
+        self.assertEqual(self.ui.session_state['page'], 'Log in')
+        self.button('Continue as reviewer').click().run()
+        self.assertFalse(self.ui.exception)
+        self.assertNotIn('token', self.ui.session_state)
+        self.assertTrue(any(m.label == 'Predicted rate' for m in self.ui.metric))
+        self.ui.radio[0].set_value('Existing loan').run()
+        self.assertFalse(self.ui.exception)
+        self.assertTrue(any(m.label == 'Assigned rate' for m in self.ui.metric))
 
     def test_profile_and_bank_assessment_lookup(self):
         self.workspace()
