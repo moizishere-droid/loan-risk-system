@@ -144,6 +144,8 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                 password = st.text_input('Password', type='password', max_chars=128,
                                          help='Use at least 8 characters.')
                 confirm = st.text_input('Confirm password', type='password', max_chars=128) if signup else password
+                invite = st.text_input('Staff invitation code (optional)', type='password',
+                                       max_chars=128) if signup else ''
                 submitted = st.form_submit_button('Create account →' if signup else 'Log in →',
                                                   type='primary', use_container_width=True)
             if submitted:
@@ -157,6 +159,8 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                     payload = {'email': email, 'password': password}
                     if signup:
                         payload['full_name'] = name
+                        if invite.strip():
+                            payload['invite_code'] = invite.strip()
                     with st.spinner('Creating your account…' if signup else 'Logging in…'):
                         result = api_request('POST', '/auth/register' if signup else '/auth/login', json=payload)
                     if result:
@@ -353,6 +357,24 @@ def select_workflow(section):
     st.session_state.workflow = section
 
 
+def bank_assessments():
+    heading('Applicant records', 'Bank assessment history',
+            'Search assessments recorded by staff at your bank.')
+    with st.form('bank_assessment_search'):
+        cnic = st.text_input('Applicant CNIC', max_chars=15)
+        submitted = st.form_submit_button('Find assessments', type='primary')
+    if submitted:
+        if not valid_cnic(cnic.strip()):
+            st.error('Enter a valid CNIC: 13 digits or 42101-1234567-1.')
+            return
+        data = api_request('POST', '/staff/assessment-history', json={'cnic': cnic.strip()})
+        if data is not None:
+            if data['assessments']:
+                st.dataframe(data['assessments'], use_container_width=True)
+            else:
+                st.info('No assessments found for this CNIC at your bank.')
+
+
 def workspace():
     if not st.session_state.get('token'):
         navigate('Log in')
@@ -363,8 +385,9 @@ def workspace():
         st.markdown('<div class="eyebrow">Your workspace</div>', unsafe_allow_html=True)
         st.markdown('<div class="sidebar-heading">Loan management</div>', unsafe_allow_html=True)
         section = st.session_state.setdefault('workflow', 'New Applicant')
+        records_tab = ('Bank Assessment History', 'nav_bank') if user.get('staff') else ('Delete Applicant', 'nav_delete')
         for label, key in [('New Applicant', 'nav_new'), ('Existing Loan', 'nav_existing'),
-                           ('Applicant Profile', 'nav_profile'), ('Delete Applicant', 'nav_delete')]:
+                           ('Applicant Profile', 'nav_profile'), records_tab]:
             st.button(label, key=key, use_container_width=True,
                       type='primary' if section == label else 'secondary',
                       on_click=select_workflow, args=(label,))
@@ -374,7 +397,8 @@ def workspace():
         st.markdown(f'<div class="sidebar-account"><span class="sidebar-avatar">{initials}</span>'
                     f'<div><strong>{name}</strong><div class="sidebar-email">{email}</div></div></div>',
                     unsafe_allow_html=True)
-        st.caption('Your assessments are private to your account.')
+        st.caption('Authorized staff at your bank can review your assessments.' if user.get('staff')
+                   else 'Your assessments are private to your account.')
     if section in ['New Applicant', 'Existing Loan']:
         health = api_request('GET', '/health', timeout=10)
         if health is None:
@@ -385,6 +409,8 @@ def workspace():
             st.button('Retry connection')
             return
         assessment(section == 'Existing Loan')
+    elif section == 'Bank Assessment History':
+        bank_assessments()
     else:
         applicant_records(section == 'Delete Applicant')
 

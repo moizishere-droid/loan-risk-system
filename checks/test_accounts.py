@@ -1,5 +1,6 @@
 """Account and record-isolation tests with a disposable database and stubbed ML."""
 import importlib
+import hashlib
 import os
 import sys
 import types
@@ -127,6 +128,44 @@ class AccountTests(unittest.TestCase):
             for model in [db.Applicant, db.Prediction, db.PredictionOwner, db.Input, db.Explanation]:
                 self.assertEqual(session.query(model).count(), 0)
 
+    def test_staff_invites_and_bank_scoped_history(self):
+        lookup = '/staff/assessment-history'
+        request = {'cnic': '4210112345671'}
+        demo = self.register()
+        self.assertEqual(self.client.post(lookup, headers=demo, json=request).status_code, 403)
+        self.assertEqual(self.client.post('/predict/new', headers=demo, json=PAYLOAD).status_code, 200)
+        staff_headers = []
+        for index, bank in enumerate(('bank-a', 'bank-a', 'bank-b')):
+            email = f'staff{index}@example.com'
+            code = str(index) * 40
+            with self.sessions() as session:
+                session.add(db.StaffInvite(token_hash=hashlib.sha256(code.encode()).hexdigest(),
+                                           bank=bank, email=email,
+                                           expires_at=datetime.utcnow() + timedelta(hours=1)))
+                session.commit()
+            data = {'email': email, 'password': 'password-123', 'full_name': f'Staff {index}',
+                    'invite_code': code}
+            self.assertEqual(self.client.post('/auth/register', json={**data, 'email': 'wrong@example.com'}).status_code, 403)
+            result = self.client.post('/auth/register', json=data)
+            self.assertEqual(result.status_code, 201, result.text)
+            self.assertTrue(result.json()['user']['staff'])
+            self.assertEqual(self.client.post('/auth/register', json=data).status_code, 403)
+            staff_headers.append({'Authorization': 'Bearer ' + result.json()['token']})
+        first, second, other_bank = staff_headers
+        self.assertEqual(self.client.post('/predict/new', headers=first, json=PAYLOAD).status_code, 200)
+        result = self.client.post(lookup, headers=second, json=request)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual([row['assessed_by'] for row in result.json()['assessments']], ['Staff 0'])
+        self.assertEqual(self.client.post(lookup, headers=other_bank, json=request).json(), {'assessments': []})
+        self.assertEqual(self.client.delete('/applicant/' + PAYLOAD['cnic'], headers=first).status_code, 403)
+        with self.sessions() as session:
+            member = session.query(db.StaffMembership).filter_by(bank='bank-a', slot=1).one()
+            member.slot = None
+            session.commit()
+            self.assertEqual(session.query(db.StaffLookup).count(), 2)
+        self.assertEqual(self.client.get('/auth/me', headers=first).status_code, 401)
+        self.assertEqual(len(self.client.post(lookup, headers=second, json=request).json()['assessments']), 1)
+
     def test_legacy_records_preserved_and_not_exposed(self):
         with self.sessions() as session:
             data = prediction(PAYLOAD)
@@ -138,6 +177,30 @@ class AccountTests(unittest.TestCase):
         with self.sessions() as session:
             self.assertEqual(session.query(db.Prediction).count(), 1)
             self.assertEqual(session.query(db.Applicant).one().total_visits, 1)
+
+    def test_bank_capacity_and_reuse_of_freed_slot(self):
+        code = 'i' * 40
+        with self.sessions() as session:
+            for slot in range(1, 11):
+                user = db.User(email=f'active{slot}@example.com', full_name='Active Staff',
+                               password_hash='unused')
+                session.add(user)
+                session.flush()
+                session.add(db.StaffMembership(user_id=user.id, bank='bank-a', slot=slot))
+            session.add(db.StaffInvite(token_hash=hashlib.sha256(code.encode()).hexdigest(),
+                                       bank='bank-a', email='next@example.com',
+                                       expires_at=datetime.utcnow() + timedelta(hours=1)))
+            session.commit()
+        data = {'email': 'next@example.com', 'password': 'password-123',
+                'full_name': 'New Staff', 'invite_code': code}
+        self.assertEqual(self.client.post('/auth/register', json=data).status_code, 409)
+        with self.sessions() as session:
+            session.query(db.StaffMembership).filter_by(bank='bank-a', slot=1).one().slot = None
+            session.commit()
+        response = self.client.post('/auth/register', json=data)
+        self.assertEqual(response.status_code, 201, response.text)
+        with self.sessions() as session:
+            self.assertEqual(session.get(db.StaffMembership, response.json()['user']['id']).slot, 1)
 
     def test_cnic_normalized_and_save_is_atomic(self):
         headers = self.register()

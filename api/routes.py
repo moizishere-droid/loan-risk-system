@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from api.auth import current_user
-from database.database import User
+from database.database import StaffLookup, StaffMembership, User
 
 from api.model_loader import is_loaded, get_model_status
 
@@ -12,7 +12,7 @@ from api.schemas import (
     NewApplicantInput, ExistingLoanInput,
     PredictionResponse, HealthResponse, StatsResponse,
     ApplicantResponse, PredictionRecord,
-    InputRecord, ExplanationRecord
+    InputRecord, ExplanationRecord, CnicInput
 )
 from database.database import (
     get_session, close_session,
@@ -75,7 +75,35 @@ def stats(db: Session = Depends(get_db), user: User = Depends(current_user)):
     return get_prediction_stats(db, user.id)
 
 
-# APPLICANT — GET BY CNIC
+class StaffHistoryRequest(CnicInput):
+    cnic: str
+
+
+@router.post("/staff/assessment-history", tags=["Applicant"])
+def staff_assessment_history(data: StaffHistoryRequest, db: Session = Depends(get_db),
+                             user: User = Depends(current_user)):
+    membership = db.get(StaffMembership, user.id)
+    if membership is None or membership.slot is None:
+        raise HTTPException(403, 'An active bank staff account is required.')
+    applicant, history = get_applicant_history(db, data.cnic, bank=membership.bank)
+    assessments = [
+        {
+            'prediction_id': pred.id,
+            'assessed_at': pred.timestamp,
+            'assessed_by': db.get(User, pred.ownership.user_id).full_name,
+            'model_decision': pred.decision,
+            'default_probability': pred.default_probability,
+            'interest_rate': pred.interest_rate,
+        }
+        for pred in history
+    ]
+    db.add(StaffLookup(user_id=user.id, bank=membership.bank,
+                       applicant_id=applicant.id if applicant else None))
+    db.commit()
+    return {'assessments': assessments}
+
+
+# APPLICANT - GET BY CNIC
 @router.get("/applicant/{cnic}", response_model=ApplicantResponse,tags=["Applicant"])
 def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     """
@@ -158,6 +186,8 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
 # DELETE - APPLICANT
 @router.delete("/applicant/{cnic}", tags=["Applicant"])
 def delete_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+    if db.get(StaffMembership, user.id) is not None:
+        raise HTTPException(403, 'Staff assessments are read-only.')
     """Delete applicant and all their records by CNIC."""
     deleted = delete_applicant_by_cnic(db, cnic, user.id)
     if not deleted:
