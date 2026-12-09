@@ -103,8 +103,6 @@ def landing():
         with b:
             if st.button('Open workspace', use_container_width=True):
                 navigate('Workspace' if st.session_state.get('token') else 'Log in')
-        if st.button('Try portfolio demo', use_container_width=True):
-            navigate('Portfolio Demo')
     with right:
         st.markdown('''<div class="overview"><div class="overline">ASSESSMENT OVERVIEW <span>Illustrative data</span></div>
 <div class="pill">Assessment complete</div><h2 class="approved">Approved</h2>
@@ -138,19 +136,13 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
     with form:
         with st.container(border=True):
             st.subheader('Create your account' if signup else 'Welcome back')
-            if not signup:
-                if st.button('Continue as reviewer', type='primary', use_container_width=True):
-                    navigate('Portfolio Demo')
-                st.divider()
-            st.caption('Start your loan assessment workspace.' if signup else 'Bank staff sign in below.')
+            st.caption('Start your loan assessment workspace.' if signup else 'Log in to continue to your workspace.')
             with st.form('signup' if signup else 'login', clear_on_submit=False):
                 name = st.text_input('Full name', max_chars=120) if signup else ''
                 email = st.text_input('Email address', max_chars=254, placeholder='you@example.com')
                 password = st.text_input('Password', type='password', max_chars=128,
                                          help='Use at least 8 characters.')
                 confirm = st.text_input('Confirm password', type='password', max_chars=128) if signup else password
-                invite = st.text_input('Staff invitation code', type='password',
-                                       max_chars=128) if signup else ''
                 submitted = st.form_submit_button('Create account →' if signup else 'Log in →',
                                                   type='primary', use_container_width=True)
             if submitted:
@@ -160,13 +152,10 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                     st.error('Enter your email and a password of at least 8 characters.')
                 elif password != confirm:
                     st.error('The passwords do not match.')
-                elif signup and not invite.strip():
-                    st.error('Enter your staff invitation code.')
                 else:
                     payload = {'email': email, 'password': password}
                     if signup:
                         payload['full_name'] = name
-                        payload['invite_code'] = invite.strip()
                     with st.spinner('Creating your account…' if signup else 'Logging in…'):
                         result = api_request('POST', '/auth/register' if signup else '/auth/login', json=payload)
                     if result:
@@ -229,9 +218,7 @@ def show_result(data, assigned_rate=None):
     cls, reg, cluster = data['classification'], data.get('regression'), data['clustering']
     st.subheader('Assessment results')
     st.caption('Educational model estimates. The recommendation is a demo output; segment membership is not approval probability.')
-    workflow = data['workflow'].replace('_', ' ').title()
-    prediction_id = data.get('prediction_id')
-    st.caption(f'Prediction #{prediction_id} · {workflow}' if prediction_id is not None else workflow)
+    st.caption(f"Prediction #{data['prediction_id']} · {data['workflow'].replace('_', ' ').title()}")
     message = f"{cls['decision'].title()} · Default probability: {cls['default_probability']:.1%}"
     (st.success if cls['decision'] == 'APPROVED' else st.error)(message)
     a, b, c = st.columns(3)
@@ -400,23 +387,8 @@ def workspace():
         applicant_records()
 
 
-def portfolio_demo():
-    heading('Portfolio demo', 'Try a sample assessment',
-            'Explore both workflows with a fictional applicant. Demo results are never saved.')
-    workflow = st.radio('Assessment workflow', ['New applicant', 'Existing loan'], horizontal=True)
-    existing = workflow == 'Existing loan'
-    st.caption('Sample profile · Annual income $65,000 · Education loan $5,000 · Grade A')
-    if existing:
-        st.caption('Assigned interest rate: 12.00%')
-    result = api_request('GET', f"/demo/assessment/{'existing' if existing else 'new'}")
-    if result is not None:
-        show_result(result, 12.0 if existing else None)
-
-
 def main():
-    if 'page' not in st.session_state:
-        query = st.experimental_get_query_params()
-        st.session_state.page = 'Log in' if query.get('review') == ['1'] else 'Home'
+    st.session_state.setdefault('page', 'Home')
     appearance = st.session_state.setdefault('appearance', 'Light')
     css = (Path(__file__).parent / 'ui' / 'styles.css').read_text(encoding='utf-8')
     palette = '''--lr-bg:#151a18;--lr-paper:#1c2420;--lr-text:#edf4ef;--lr-muted:#adbbb2;
@@ -432,8 +404,6 @@ def main():
         landing()
     elif page in ['Log in', 'Sign up']:
         authentication(page == 'Sign up')
-    elif page == 'Portfolio Demo':
-        portfolio_demo()
     else:
         workspace()
     st.markdown('<div class="footer">Loan Risk Assessment System <span>Assess · Understand · Manage</span></div>',

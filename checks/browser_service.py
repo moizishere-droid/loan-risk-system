@@ -27,8 +27,6 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     AccountTests.setUpClass()
-    fixture = AccountTests('test_auth_required_expiry_and_logout')
-    fixture.setUp()
-    print('Browser fixture invite:', fixture.invite('browser@example.com'), flush=True)
+    AccountTests('test_auth_required_expiry_and_logout').setUp()
     print('Disposable UI-check API: http://127.0.0.1:18001 (fixture predictions)', flush=True)
     HTTPServer(('127.0.0.1', 18001), Handler).serve_forever()

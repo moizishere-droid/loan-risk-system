@@ -1,6 +1,6 @@
 import os
 
-from sqlalchemy import CheckConstraint, Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, create_engine, desc
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, create_engine, desc
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.engine import URL
 from sqlalchemy.sql import func
@@ -48,34 +48,12 @@ class AuthSession(Base):
     expires_at = Column(DateTime, nullable=False)
 
 
-class StaffMembership(Base):
+class LegacyStaffMembership(Base):
+    """Preserve revocations from deployments that previously issued invitations."""
     __tablename__ = 'staff_memberships'
-    __table_args__ = (
-        UniqueConstraint('bank', 'slot'),
-        CheckConstraint('slot BETWEEN 1 AND 10'),
-    )
     user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
     bank = Column(String(80), nullable=False)
-    # A null slot means deactivated. Keep membership for historical attribution.
     slot = Column(Integer, nullable=True)
-
-
-class StaffInvite(Base):
-    __tablename__ = 'staff_invites'
-    token_hash = Column(String(64), primary_key=True)
-    bank = Column(String(80), nullable=False)
-    email = Column(String(254), nullable=False)
-    expires_at = Column(DateTime, nullable=False)
-    used_at = Column(DateTime)
-
-
-STAFF_SLOT_NAMES = tuple(f'STAFF-{number:02d}' for number in range(1, 6))
-
-
-class StaffInviteSlot(Base):
-    __tablename__ = 'staff_invite_slots'
-    token_hash = Column(String(64), ForeignKey('staff_invites.token_hash'), primary_key=True)
-    slot = Column(Integer, nullable=False)
 
 
 class StaffLookup(Base):
@@ -464,7 +442,7 @@ def get_applicant_by_cnic(session, cnic):
     """Get single applicant by CNIC."""
     return session.query(Applicant).filter(Applicant.cnic == cnic).first()
 
-def get_applicant_history(session, cnic, user_id=None, *, bank=None):
+def get_applicant_history(session, cnic, user_id=None, *, shared=False):
     """
     Get full prediction history for an applicant.
     Returns:
@@ -475,14 +453,12 @@ def get_applicant_history(session, cnic, user_id=None, *, bank=None):
         return None, []
 
     query = session.query(Prediction).filter(Prediction.applicant_id == applicant.id)
-    if bank is not None:
-        query = query.join(PredictionOwner).join(
-            StaffMembership, StaffMembership.user_id == PredictionOwner.user_id
-        ).filter(StaffMembership.bank == bank)
+    if shared:
+        query = query.join(PredictionOwner)
     elif user_id is not None:
         query = query.join(PredictionOwner).filter(PredictionOwner.user_id == user_id)
     predictions = query.order_by(desc(Prediction.timestamp), desc(Prediction.id)).all()
-    if (user_id is not None or bank is not None) and not predictions:
+    if (user_id is not None or shared) and not predictions:
         return None, []
     return applicant, predictions
 

@@ -48,18 +48,9 @@ def main():
                 assert any('Better insight' in item.value for item in ui.markdown)
                 base = f'http://127.0.0.1:{api_port}'
                 client = requests.Session()
-                for workflow in ('new', 'existing'):
-                    demo = client.get(f'{base}/demo/assessment/{workflow}', timeout=60)
-                    assert demo.status_code == 200, demo.text
-                    assert (demo.json()['regression'] is None) == (workflow == 'existing')
-                print('Public sample assessments: PASS', flush=True)
-                issued = subprocess.check_output(
-                    [sys.executable, '-m', 'checks.manage_staff', 'invite', 'smoke-bank',
-                     'smoke@example.com', '--slot', 'STAFF-01'], cwd=ROOT, env=env, text=True)
-                invite_code = issued.strip().splitlines()[-1].rsplit(' ', 1)[-1]
                 registration = client.post(f'{base}/auth/register', json={
                     'email': 'smoke@example.com', 'full_name': 'Smoke Check',
-                    'password': 'test-password-123', 'invite_code': invite_code}, timeout=10)
+                    'password': 'test-password-123'}, timeout=10)
                 assert registration.status_code == 201, registration.text
                 token = registration.json()['token']
                 client.headers['Authorization'] = f'Bearer {token}'
