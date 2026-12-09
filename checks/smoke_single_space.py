@@ -48,9 +48,13 @@ def main():
                 assert any('Better insight' in item.value for item in ui.markdown)
                 base = f'http://127.0.0.1:{api_port}'
                 client = requests.Session()
+                issued = subprocess.check_output(
+                    [sys.executable, '-m', 'checks.manage_staff', 'invite', 'smoke-bank',
+                     'smoke@example.com', '--slot', 'STAFF-01'], cwd=ROOT, env=env, text=True)
+                invite_code = issued.strip().splitlines()[-1].rsplit(' ', 1)[-1]
                 registration = client.post(f'{base}/auth/register', json={
                     'email': 'smoke@example.com', 'full_name': 'Smoke Check',
-                    'password': 'test-password-123'}, timeout=10)
+                    'password': 'test-password-123', 'invite_code': invite_code}, timeout=10)
                 assert registration.status_code == 201, registration.text
                 token = registration.json()['token']
                 client.headers['Authorization'] = f'Bearer {token}'
@@ -79,9 +83,10 @@ def main():
                 response = client.get(f'{base}/applicant/{payload["cnic"]}', timeout=10)
                 assert response.status_code == 200 and response.json()['total_visits'] == 2, response.text
                 response = client.delete(f'{base}/applicant/{payload["cnic"]}', timeout=10)
-                assert response.status_code == 200, response.text
-                assert client.get(f'{base}/applicant/{payload["cnic"]}', timeout=10).status_code == 404
-                print('Applicant persistence, lookup, and delete: PASS', flush=True)
+                assert response.status_code == 403, response.text
+                history = client.post(f'{base}/staff/assessment-history', json={'cnic': payload['cnic']}, timeout=10)
+                assert history.status_code == 200 and len(history.json()['assessments']) == 2, history.text
+                print('Applicant persistence and read-only bank history: PASS', flush=True)
             except BaseException:
                 print(log_path.read_text(encoding='utf-8', errors='replace')[-7000:])
                 raise

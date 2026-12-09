@@ -48,11 +48,11 @@ I had already explored this public dataset before this training run, so I treat 
 
 ## Application
 
-The public landing page leads to email/password registration and login. The private workspace contains New Applicant, Existing Loan, Applicant Profile and Delete Applicant. The UI has light/dark appearance, automatic loan-to-income calculation, finite-value/category checks and a typed deletion confirmation. Use fictional applicant identifiers in this demonstration.
+The landing page leads to invitation-only registration and staff login. The private workspace contains New Applicant, Existing Loan, Applicant Profile and Bank Assessment History. The UI has light/dark appearance, automatic loan-to-income calculation and input validation. Use fictional applicant identifiers in this demonstration.
 
-Bank staff can sign up with an email-bound, single-use invitation that expires after 24 hours. An active staff account can look up saved assessment summaries by exact CNIC within its bank. Lookups are logged, and the staff workspace has no applicant deletion action. Public demo assessments stay account-scoped. Each bank has up to ten active staff accounts.
+Bank staff can sign up with an email-bound, single-use invitation that expires after 24 hours. An active staff account can look up saved assessment summaries by exact CNIC within its bank. Lookups are logged, and the staff workspace has no applicant deletion action. Existing demo accounts cannot sign in or access the workspace. Each bank has ten reusable staff slots, STAFF-01 through STAFF-10.
 
-From a trusted shell with the deployment database configured, issue an invitation with `python -m checks.manage_staff invite example-bank employee@example.com`. Share the invitation privately with that employee. After signup, staff sign in with their email and password. Use `python -m checks.manage_staff deactivate example-bank employee@example.com` to revoke sessions and free the slot while preserving staff attribution on prior assessments.
+From a trusted shell with the deployment database configured, issue an invitation with `python -m checks.manage_staff invite example-bank employee@example.com --slot STAFF-01`. Share the invitation privately with that employee. After signup, staff sign in with their email and password. Use `python -m checks.manage_staff deactivate example-bank employee@example.com` to revoke sessions and free the slot while preserving staff attribution on prior assessments.
 
 New applicants receive an estimated rate, then classification and segmentation using that rate. Existing loans use their assigned rate. `APPROVED` and `REJECTED` are illustrative threshold-based recommendations. Cluster membership is not an approval probability or a profitability measurement. SHAP describes contributions to the model's output; it does not prove causes.
 
@@ -117,7 +117,7 @@ To retrain the project, stop any running copy of the application and run `python
 
 ## API
 
-`POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me`. Prediction, profile, deletion and statistics endpoints require a bearer token. Public endpoints: `GET /` and `/health`. Authenticated endpoints: `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; demo-only `DELETE /applicant/{cnic}`; staff-only `POST /staff/assessment-history`.
+`POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me`. Prediction, profile and statistics endpoints require a bearer token. Public endpoints: `GET /` and `/health`. Authenticated endpoints: `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; `POST /staff/assessment-history`.
 
 ## Data, code and references
 

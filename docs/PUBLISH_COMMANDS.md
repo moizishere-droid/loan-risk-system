@@ -14,7 +14,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py checks/smoke_single_space.py
 ```
 
-Expected: 24 unit/UI checks pass; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and deletion pass on a temporary database. The smoke check uses free ports and does not write to your Neon database.
+Expected: 26 unit/UI checks pass; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to your Neon database.
 
 Your existing `.env` is private and was preserved. It needs `HF_TOKEN` with write access to your model repository and Space, and your PostgreSQL `DATABASE_URL`. Review/edit it locally if necessary:
 
@@ -92,7 +92,7 @@ After the Space finishes building:
 
 Expected: `Public UI, model/database startup and selected model revision: PASS`. The check compares the logged model revision with your local manifest. A nonzero return while building means to inspect the build/run logs and retry after startup. This is a read-only check and does not pause/delete other Spaces.
 
-Open the [live application](https://abdulmoiz123-loan-risk-app.hf.space/). Create a demo account and use fictional applicant details. Review both New Applicant and Existing Loan, signed reasons/SHAP, your saved profile, light/dark appearance and deletion confirmation. The private API is deliberately not exposed as a separate public service.
+Open the [live application](https://abdulmoiz123-loan-risk-app.hf.space/). Use a staff invitation and fictional applicant details. See the README for the invitation command. Review both New Applicant and Existing Loan, signed reasons/SHAP, your saved profile, light/dark appearance and Bank Assessment History. The private API is deliberately not exposed as a separate public service.
 
 ## Optional direct Python startup
 

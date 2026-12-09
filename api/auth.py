@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from database.database import AuthSession, StaffInvite, StaffMembership, User, get_session
+from database.database import AuthSession, StaffInvite, StaffInviteSlot, StaffMembership, User, get_session
 
 router = APIRouter(prefix='/auth', tags=['Accounts'])
 bearer = HTTPBearer(auto_error=False)
@@ -40,7 +40,7 @@ class Credentials(BaseModel):
 
 class Registration(Credentials):
     full_name: str = Field(min_length=1, max_length=120)
-    invite_code: str | None = Field(default=None, min_length=32, max_length=128)
+    invite_code: str = Field(min_length=32, max_length=128)
 
     @field_validator('full_name')
     @classmethod
@@ -69,8 +69,8 @@ def current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer),
     if user is None:
         raise HTTPException(401, 'Please log in to continue.')
     membership = db.get(StaffMembership, user.id)
-    if membership is not None and membership.slot is None:
-        raise HTTPException(401, 'This staff account is inactive.')
+    if membership is None or membership.slot is None:
+        raise HTTPException(401, 'An active bank staff account is required.')
     return user
 
 
@@ -93,30 +93,29 @@ def new_session(db, user):
 @router.post('/register', status_code=201)
 def register(data: Registration, db: Session = Depends(get_db)):
     user = User(email=data.email, full_name=data.full_name, password_hash=password_hash(data.password))
-    invite = None
-    if data.invite_code:
-        token_hash = hashlib.sha256(data.invite_code.encode()).hexdigest()
-        now = datetime.utcnow()
-        claimed = db.query(StaffInvite).filter_by(
-            token_hash=token_hash, email=data.email, used_at=None
-        ).filter(StaffInvite.expires_at > now).update({'used_at': now})
-        if not claimed:
-            raise HTTPException(403, 'Invalid, expired or already used staff invitation.')
-        invite = db.get(StaffInvite, token_hash)
-        occupied = {row.slot for row in db.query(StaffMembership.slot).filter_by(bank=invite.bank)}
-        slot = next((n for n in range(1, 11) if n not in occupied), None)
-        if slot is None:
-            raise HTTPException(409, 'This bank has reached its active staff limit.')
+    token_hash = hashlib.sha256(data.invite_code.encode()).hexdigest()
+    now = datetime.utcnow()
+    claimed = db.query(StaffInvite).filter_by(
+        token_hash=token_hash, email=data.email, used_at=None
+    ).filter(StaffInvite.expires_at > now).update({'used_at': now})
+    if not claimed:
+        raise HTTPException(403, 'Invalid, expired or already used staff invitation.')
+    invite = db.get(StaffInvite, token_hash)
+    reservation = db.get(StaffInviteSlot, token_hash)
+    if reservation is None:
+        raise HTTPException(403, 'Ask your bank administrator for a new named staff invitation.')
+    slot = reservation.slot
+    if db.query(StaffMembership).filter_by(bank=invite.bank, slot=slot).first():
+        raise HTTPException(409, 'This staff slot is already assigned.')
     try:
         db.add(user)
         db.flush()
-        if invite:
-            db.add(StaffMembership(user_id=user.id, bank=invite.bank, slot=slot))
+        db.add(StaffMembership(user_id=user.id, bank=invite.bank, slot=slot))
         db.commit()
     except IntegrityError:
         db.rollback()
         if db.query(User.id).filter_by(email=data.email).first():
-            raise HTTPException(409, 'An account with this email already exists. Please log in.')
+            raise HTTPException(409, 'An account already exists with this email. Contact your bank administrator.')
         raise HTTPException(409, 'Staff registration conflicted with another signup. Please retry.')
     db.refresh(user)
     return new_session(db, user)
@@ -130,8 +129,8 @@ def login(data: Credentials, db: Session = Depends(get_db)):
     if user is None or not matches:
         raise HTTPException(401, 'Incorrect email or password.')
     membership = db.get(StaffMembership, user.id)
-    if membership is not None and membership.slot is None:
-        raise HTTPException(401, 'This staff account is inactive.')
+    if membership is None or membership.slot is None:
+        raise HTTPException(401, 'An active bank staff account is required.')
     return new_session(db, user)
 
 

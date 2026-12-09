@@ -28,6 +28,8 @@ def fake_request(method, url, **kwargs):
     if '/predict/' in url:
         data = prediction(kwargs['json'], url.endswith('/existing'))
         return response({'prediction_id': 1, 'workflow': data['workflow'], **data['prediction_data']})
+    if url.endswith('/staff/assessment-history'):
+        return response({'assessments': []})
     if '/applicant/' in url:
         return response({'message': 'Deleted'} if method == 'DELETE' else PROFILE)
     raise AssertionError(f'Unexpected request {method} {url}')
@@ -73,6 +75,7 @@ class FrontendTests(unittest.TestCase):
         self.text('Email address').set_value('test@example.com')
         self.text('Password').set_value('password-123')
         self.text('Confirm password').set_value('password-123')
+        self.text('Staff invitation code').set_value('x' * 40)
         self.button('Create account →').click().run()
         self.assertFalse(self.ui.exception)
         self.assertEqual(self.ui.session_state['page'], 'Workspace')
@@ -102,24 +105,18 @@ class FrontendTests(unittest.TestCase):
         self.assertFalse(self.ui.exception)
         self.assertTrue(any(m.label == 'Assigned rate' and m.value == '12.00%' for m in self.ui.metric))
 
-    def test_profile_and_delete_confirmation(self):
+    def test_profile_and_bank_assessment_lookup(self):
         self.workspace()
         self.button('Applicant Profile').click().run()
         self.text('Applicant CNIC').set_value(PAYLOAD['cnic'])
         self.button('Find applicant').click().run()
         self.assertFalse(self.ui.exception)
         self.assertTrue(self.ui.metric)
-        self.button('Delete Applicant').click().run()
+        self.button('Bank Assessment History').click().run()
         self.text('Applicant CNIC').set_value(PAYLOAD['cnic'])
-        self.button('Review records').click().run()
-        self.button('Permanently delete applicant').click().run()
-        self.assertTrue(any('Type DELETE' in e.value for e in self.ui.error))
-        self.assertFalse(any(c.args[0] == 'DELETE' for c in self.request.call_args_list))
-        self.text('Type DELETE to confirm').set_value('DELETE')
-        self.button('Permanently delete applicant').click().run()
+        self.button('Find assessments').click().run()
         self.assertFalse(self.ui.exception)
-        self.assertTrue(any(c.args[0] == 'DELETE' for c in self.request.call_args_list))
-        self.assertTrue(any('were deleted' in i.value for i in self.ui.info))
+        self.assertTrue(any('No assessments found' in i.value for i in self.ui.info))
 
     def test_expired_session_discards_cached_results(self):
         self.workspace()

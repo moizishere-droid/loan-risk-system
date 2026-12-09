@@ -17,8 +17,7 @@ from api.schemas import (
 from database.database import (
     get_session, close_session,
     save_full_prediction, get_prediction_stats,
-    get_applicant_history,
-    delete_applicant_by_cnic
+    get_applicant_history
 )
 
 
@@ -183,22 +182,11 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
     )
 
 
-# DELETE - APPLICANT
 @router.delete("/applicant/{cnic}", tags=["Applicant"])
-def delete_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    if db.get(StaffMembership, user.id) is not None:
-        raise HTTPException(403, 'Staff assessments are read-only.')
-    """Delete applicant and all their records by CNIC."""
-    deleted = delete_applicant_by_cnic(db, cnic, user.id)
-    if not deleted:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No applicant found with CNIC: {cnic}"
-        )
-    return {"message": f"Applicant {cnic} and all records deleted successfully"}
+def delete_applicant(cnic: str, user: User = Depends(current_user)):
+    raise HTTPException(403, 'Staff assessments are read-only.')
 
 
-# PREDICT — NEW APPLICANT
 @router.post("/predict/new", response_model=PredictionResponse, tags=["Predict"])
 def predict_new(input_data : NewApplicantInput, db : Session = Depends(get_db), user: User = Depends(current_user)):
     """

@@ -65,9 +65,21 @@ class AccountTests(unittest.TestCase):
         db.Base.metadata.drop_all(self.engine)
         db.Base.metadata.create_all(self.engine)
 
-    def register(self, email='one@example.com'):
+    def invite(self, email, bank='bank-a', slot=1):
+        code = auth.secrets.token_urlsafe(32)
+        digest = hashlib.sha256(code.encode()).hexdigest()
+        with self.sessions() as session:
+            session.add(db.StaffInvite(token_hash=digest, bank=bank, email=email,
+                                       expires_at=datetime.utcnow() + timedelta(hours=1)))
+            session.flush()
+            session.add(db.StaffInviteSlot(token_hash=digest, slot=slot))
+            session.commit()
+        return code
+
+    def register(self, email='one@example.com', slot=1):
         response = self.client.post('/auth/register', json={
-            'email': email, 'password': 'password-123', 'full_name': 'Test Person'})
+            'email': email, 'password': 'password-123', 'full_name': 'Test Person',
+            'invite_code': self.invite(email.casefold(), slot=slot)})
         self.assertEqual(response.status_code, 201, response.text)
         return {'Authorization': f"Bearer {response.json()['token']}"}
 
@@ -75,7 +87,8 @@ class AccountTests(unittest.TestCase):
         headers = self.register('ONE@EXAMPLE.COM')
         self.assertEqual(self.client.get('/auth/me', headers=headers).json()['email'], 'one@example.com')
         duplicate = self.client.post('/auth/register', json={
-            'email': 'one@example.com', 'password': 'password-123', 'full_name': 'Other'})
+            'email': 'one@example.com', 'password': 'password-123', 'full_name': 'Other',
+            'invite_code': self.invite('one@example.com', slot=2)})
         self.assertEqual(duplicate.status_code, 409)
         with self.sessions() as session:
             user = session.query(db.User).one()
@@ -104,13 +117,13 @@ class AccountTests(unittest.TestCase):
             session.commit()
         self.assertEqual(self.client.get('/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
 
-    def test_same_cnic_isolated_profiles_stats_and_deletion(self):
-        first, second = self.register(), self.register('two@example.com')
+    def test_same_cnic_isolated_profiles_and_stats(self):
+        first, second = self.register(), self.register('two@example.com', slot=2)
         response = self.client.post('/predict/new', headers=first, json=PAYLOAD)
         self.assertEqual(response.status_code, 200, response.text)
         path = '/applicant/' + PAYLOAD['cnic']
         self.assertEqual(self.client.get(path, headers=second).status_code, 404)
-        self.assertEqual(self.client.delete(path, headers=second).status_code, 404)
+        self.assertEqual(self.client.delete(path, headers=second).status_code, 403)
         response = self.client.post('/predict/existing', headers=second,
                                     json={**PAYLOAD, 'loan_amnt': 20000, 'loan_int_rate': 12})
         self.assertEqual(response.status_code, 200, response.text)
@@ -120,29 +133,27 @@ class AccountTests(unittest.TestCase):
             self.assertEqual(profile['last_loan_amnt'], amount)
             self.assertEqual(profile['last_interest_rate'], rate)
             self.assertEqual(self.client.get('/stats', headers=headers).json()['total'], 1)
-        self.assertEqual(self.client.delete(path, headers=first).status_code, 200)
-        self.assertEqual(self.client.get(path, headers=first).status_code, 404)
-        self.assertEqual(self.client.get(path, headers=second).status_code, 200)
-        self.assertEqual(self.client.delete(path, headers=second).status_code, 200)
-        with self.sessions() as session:
-            for model in [db.Applicant, db.Prediction, db.PredictionOwner, db.Input, db.Explanation]:
-                self.assertEqual(session.query(model).count(), 0)
+        self.assertEqual(self.client.delete(path, headers=first).status_code, 403)
+        self.assertEqual(self.client.get(path, headers=first).status_code, 200)
 
     def test_staff_invites_and_bank_scoped_history(self):
         lookup = '/staff/assessment-history'
         request = {'cnic': '4210112345671'}
-        demo = self.register()
-        self.assertEqual(self.client.post(lookup, headers=demo, json=request).status_code, 403)
-        self.assertEqual(self.client.post('/predict/new', headers=demo, json=PAYLOAD).status_code, 200)
+        legacy = {'email': 'legacy@example.com', 'password': 'password-123'}
+        self.assertEqual(self.client.post('/auth/register', json={**legacy, 'full_name': 'Legacy'}).status_code, 422)
+        with self.sessions() as session:
+            user = db.User(email=legacy['email'], full_name='Legacy', password_hash=auth.password_hash(legacy['password']))
+            session.add(user)
+            session.commit()
+            token = auth.new_session(session, user)['token']
+        legacy_headers = {'Authorization': 'Bearer ' + token}
+        self.assertEqual(self.client.post('/auth/login', json=legacy).status_code, 401)
+        self.assertEqual(self.client.post(lookup, headers=legacy_headers, json=request).status_code, 401)
+        self.assertEqual(self.client.post('/predict/new', headers=legacy_headers, json=PAYLOAD).status_code, 401)
         staff_headers = []
         for index, bank in enumerate(('bank-a', 'bank-a', 'bank-b')):
             email = f'staff{index}@example.com'
-            code = str(index) * 40
-            with self.sessions() as session:
-                session.add(db.StaffInvite(token_hash=hashlib.sha256(code.encode()).hexdigest(),
-                                           bank=bank, email=email,
-                                           expires_at=datetime.utcnow() + timedelta(hours=1)))
-                session.commit()
+            code = self.invite(email, bank, 1 if index == 2 else index + 1)
             data = {'email': email, 'password': 'password-123', 'full_name': f'Staff {index}',
                     'invite_code': code}
             self.assertEqual(self.client.post('/auth/register', json={**data, 'email': 'wrong@example.com'}).status_code, 403)
@@ -173,13 +184,11 @@ class AccountTests(unittest.TestCase):
         headers = self.register()
         self.assertEqual(self.client.get('/applicant/' + PAYLOAD['cnic'], headers=headers).status_code, 404)
         self.client.post('/predict/new', headers=headers, json=PAYLOAD)
-        self.client.delete('/applicant/' + PAYLOAD['cnic'], headers=headers)
+        self.assertEqual(self.client.delete('/applicant/' + PAYLOAD['cnic'], headers=headers).status_code, 403)
         with self.sessions() as session:
-            self.assertEqual(session.query(db.Prediction).count(), 1)
-            self.assertEqual(session.query(db.Applicant).one().total_visits, 1)
+            self.assertEqual(session.query(db.Prediction).count(), 2)
 
     def test_bank_capacity_and_reuse_of_freed_slot(self):
-        code = 'i' * 40
         with self.sessions() as session:
             for slot in range(1, 11):
                 user = db.User(email=f'active{slot}@example.com', full_name='Active Staff',
@@ -187,10 +196,8 @@ class AccountTests(unittest.TestCase):
                 session.add(user)
                 session.flush()
                 session.add(db.StaffMembership(user_id=user.id, bank='bank-a', slot=slot))
-            session.add(db.StaffInvite(token_hash=hashlib.sha256(code.encode()).hexdigest(),
-                                       bank='bank-a', email='next@example.com',
-                                       expires_at=datetime.utcnow() + timedelta(hours=1)))
             session.commit()
+        code = self.invite('next@example.com')
         data = {'email': 'next@example.com', 'password': 'password-123',
                 'full_name': 'New Staff', 'invite_code': code}
         self.assertEqual(self.client.post('/auth/register', json=data).status_code, 409)

@@ -144,7 +144,7 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                 password = st.text_input('Password', type='password', max_chars=128,
                                          help='Use at least 8 characters.')
                 confirm = st.text_input('Confirm password', type='password', max_chars=128) if signup else password
-                invite = st.text_input('Staff invitation code (optional)', type='password',
+                invite = st.text_input('Staff invitation code', type='password',
                                        max_chars=128) if signup else ''
                 submitted = st.form_submit_button('Create account →' if signup else 'Log in →',
                                                   type='primary', use_container_width=True)
@@ -155,12 +155,13 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                     st.error('Enter your email and a password of at least 8 characters.')
                 elif password != confirm:
                     st.error('The passwords do not match.')
+                elif signup and not invite.strip():
+                    st.error('Enter your staff invitation code.')
                 else:
                     payload = {'email': email, 'password': password}
                     if signup:
                         payload['full_name'] = name
-                        if invite.strip():
-                            payload['invite_code'] = invite.strip()
+                        payload['invite_code'] = invite.strip()
                     with st.spinner('Creating your account…' if signup else 'Logging in…'):
                         result = api_request('POST', '/auth/register' if signup else '/auth/login', json=payload)
                     if result:
@@ -311,46 +312,25 @@ def show_profile(data):
                 st.dataframe(visit['explanations'], use_container_width=True)
 
 
-def applicant_records(deleting=False):
-    heading('Applicant records', 'Delete applicant' if deleting else 'Applicant profile',
-            'Review your applicant records before permanently removing them.' if deleting else
+def applicant_records():
+    heading('Applicant records', 'Applicant profile',
             'Find your previous assessments and the most recent applicant details.')
-    key = 'delete' if deleting else 'profile'
     with st.container(border=True):
-        with st.form(f'{key}_search'):
+        with st.form('profile_search'):
             cnic = st.text_input('Applicant CNIC', placeholder='42101-1234567-1', max_chars=15)
-            search = st.form_submit_button('Review records' if deleting else 'Find applicant', type='primary')
+            search = st.form_submit_button('Find applicant', type='primary')
         if search:
-            st.session_state.pop(f'{key}_data', None)
-            st.session_state.pop('delete_confirmation', None)
+            st.session_state.pop('profile_data', None)
             if not valid_cnic(cnic.strip()):
-                st.error('Enter a valid CNIC: 13 digits or 42101-1234567-1.')
+                st.error('Enter a valid CNIC.')
             else:
                 data = api_request('GET', f'/applicant/{quote(canonical_cnic(cnic.strip()), safe="")}')
                 if data:
-                    st.session_state[f'{key}_data'] = data
-        data = st.session_state.get(f'{key}_data')
-        if not data:
-            st.caption('Only assessments saved under your account are shown.')
-            return
-        st.markdown(f"**CNIC: {data['cnic']}**")
-        if not deleting:
+                    st.session_state.profile_data = data
+        data = st.session_state.get('profile_data')
+        if data:
+            st.write(f"CNIC: {data['cnic']}")
             show_profile(data)
-            return
-        st.warning(f"This permanently deletes your {data['total_visits']} assessment(s) for this applicant, "
-                   'including their inputs and explanations. This action cannot be undone.')
-        st.caption('Records belonging to other accounts are preserved.')
-        with st.form('confirm_delete'):
-            confirmation = st.text_input('Type DELETE to confirm', key='delete_confirmation')
-            confirmed = st.form_submit_button('Permanently delete applicant', type='primary')
-        if confirmed:
-            if confirmation != 'DELETE':
-                st.error('Type DELETE exactly to confirm.')
-            elif api_request('DELETE', f'/applicant/{quote(data["cnic"], safe="")}'):
-                for state_key in ['delete_data', 'profile_data', 'new_result', 'existing_result']:
-                    st.session_state.pop(state_key, None)
-                st.session_state.notice = 'Your applicant assessments and related records were deleted.'
-                st.rerun()
 
 
 def select_workflow(section):
@@ -385,9 +365,8 @@ def workspace():
         st.markdown('<div class="eyebrow">Your workspace</div>', unsafe_allow_html=True)
         st.markdown('<div class="sidebar-heading">Loan management</div>', unsafe_allow_html=True)
         section = st.session_state.setdefault('workflow', 'New Applicant')
-        records_tab = ('Bank Assessment History', 'nav_bank') if user.get('staff') else ('Delete Applicant', 'nav_delete')
         for label, key in [('New Applicant', 'nav_new'), ('Existing Loan', 'nav_existing'),
-                           ('Applicant Profile', 'nav_profile'), records_tab]:
+                           ('Applicant Profile', 'nav_profile'), ('Bank Assessment History', 'nav_bank')]:
             st.button(label, key=key, use_container_width=True,
                       type='primary' if section == label else 'secondary',
                       on_click=select_workflow, args=(label,))
@@ -397,8 +376,7 @@ def workspace():
         st.markdown(f'<div class="sidebar-account"><span class="sidebar-avatar">{initials}</span>'
                     f'<div><strong>{name}</strong><div class="sidebar-email">{email}</div></div></div>',
                     unsafe_allow_html=True)
-        st.caption('Authorized staff at your bank can review your assessments.' if user.get('staff')
-                   else 'Your assessments are private to your account.')
+        st.caption('Authorized staff at your bank can review your assessments.')
     if section in ['New Applicant', 'Existing Loan']:
         health = api_request('GET', '/health', timeout=10)
         if health is None:
@@ -412,7 +390,7 @@ def workspace():
     elif section == 'Bank Assessment History':
         bank_assessments()
     else:
-        applicant_records(section == 'Delete Applicant')
+        applicant_records()
 
 
 def main():

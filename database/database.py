@@ -69,6 +69,15 @@ class StaffInvite(Base):
     used_at = Column(DateTime)
 
 
+STAFF_SLOT_NAMES = tuple(f'STAFF-{number:02d}' for number in range(1, 11))
+
+
+class StaffInviteSlot(Base):
+    __tablename__ = 'staff_invite_slots'
+    token_hash = Column(String(64), ForeignKey('staff_invites.token_hash'), primary_key=True)
+    slot = Column(Integer, nullable=False)
+
+
 class StaffLookup(Base):
     __tablename__ = 'staff_lookups'
     id = Column(Integer, primary_key=True)
