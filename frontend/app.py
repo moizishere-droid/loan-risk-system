@@ -308,7 +308,7 @@ def show_profile(data):
 
 def applicant_records():
     heading('Applicant records', 'Applicant profile',
-            'Find your previous assessments and the most recent applicant details.')
+            'Find the latest saved visit for an applicant assessed by staff at your bank.')
     with st.container(border=True):
         with st.form('profile_search'):
             cnic = st.text_input('Applicant CNIC', placeholder='42101-1234567-1', max_chars=15)

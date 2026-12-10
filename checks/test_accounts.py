@@ -103,21 +103,28 @@ class AccountTests(unittest.TestCase):
             session.commit()
         self.assertEqual(self.client.get('/auth/me', headers={'Authorization': f'Bearer {token}'}).status_code, 401)
 
-    def test_same_cnic_isolated_profiles_and_stats(self):
+    def test_same_cnic_shared_latest_profile_and_private_stats(self):
         first, second = self.register(), self.register('two@example.com')
         response = self.client.post('/predict/new', headers=first, json=PAYLOAD)
         self.assertEqual(response.status_code, 200, response.text)
         path = '/applicant/' + PAYLOAD['cnic']
-        self.assertEqual(self.client.get(path, headers=second).status_code, 404)
+        response = self.client.get(path, headers=second)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['last_visit']['inputs']['loan_amnt'], 10000)
+        with self.sessions() as session:
+            lookup = session.query(db.StaffLookup).one()
+            self.assertEqual(lookup.user_id, session.query(db.User).filter_by(email='two@example.com').one().id)
+            self.assertEqual(lookup.applicant_id, session.query(db.Applicant).one().id)
         self.assertEqual(self.client.delete(path, headers=second).status_code, 403)
         response = self.client.post('/predict/existing', headers=second,
                                     json={**PAYLOAD, 'loan_amnt': 20000, 'loan_int_rate': 12})
         self.assertEqual(response.status_code, 200, response.text)
-        for headers, amount, rate in [(first, 10000, 11.2), (second, 20000, 12)]:
+        for headers in (first, second):
             profile = self.client.get(path, headers=headers).json()
-            self.assertEqual(profile['total_visits'], 1)
-            self.assertEqual(profile['last_loan_amnt'], amount)
-            self.assertEqual(profile['last_interest_rate'], rate)
+            self.assertEqual(profile['total_visits'], 2)
+            self.assertEqual(profile['last_loan_amnt'], 20000)
+            self.assertEqual(profile['last_interest_rate'], 12)
+            self.assertEqual(profile['last_visit']['prediction_id'], response.json()['prediction_id'])
             self.assertEqual(self.client.get('/stats', headers=headers).json()['total'], 1)
         self.assertEqual(self.client.delete(path, headers=first).status_code, 403)
         self.assertEqual(self.client.get(path, headers=first).status_code, 200)
@@ -145,6 +152,8 @@ class AccountTests(unittest.TestCase):
             db.save_full_prediction(session, PAYLOAD['cnic'], data['prediction_data'], PAYLOAD, [])
         headers = self.register()
         self.assertEqual(self.client.get('/applicant/' + PAYLOAD['cnic'], headers=headers).status_code, 404)
+        with self.sessions() as session:
+            self.assertIsNone(session.query(db.StaffLookup).one().applicant_id)
         self.client.post('/predict/new', headers=headers, json=PAYLOAD)
         self.assertEqual(self.client.delete('/applicant/' + PAYLOAD['cnic'], headers=headers).status_code, 403)
         with self.sessions() as session:

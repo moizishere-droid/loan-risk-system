@@ -48,7 +48,7 @@ I had already explored this public dataset before this training run, so I treat 
 
 ## Application
 
-Staff sign up and log in with their own email and password. Run this as an internal application with one bank per deployment and database. Signed-in staff can search exact CNICs in Bank Assessment History to review saved assessments across staff accounts. Lookups are logged and saved assessments are read-only.
+Staff sign up and log in with their own email and password. Run this as an internal application with one bank per deployment and database. Signed-in staff can search exact CNICs in Bank Assessment History to review saved assessments across staff accounts. Applicant Profile shows the latest saved visit across staff accounts, including its inputs and explanations. Both lookup screens log searches, and saved assessments are read-only.
 
 New applicants receive an estimated rate, then classification and segmentation using that rate. Existing loans use their assigned rate. `APPROVED` and `REJECTED` are illustrative threshold-based recommendations. Cluster membership is not an approval probability or a profitability measurement. SHAP describes contributions to the model's output; it does not prove causes.
 

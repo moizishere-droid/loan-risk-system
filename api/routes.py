@@ -77,6 +77,11 @@ class StaffHistoryRequest(CnicInput):
     cnic: str
 
 
+def record_staff_lookup(db: Session, user_id: int, applicant_id: int | None):
+    db.add(StaffLookup(user_id=user_id, bank="internal", applicant_id=applicant_id))
+    db.commit()
+
+
 @router.post("/staff/assessment-history", tags=["Applicant"])
 def staff_assessment_history(data: StaffHistoryRequest, db: Session = Depends(get_db),
                              user: User = Depends(current_user)):
@@ -92,9 +97,7 @@ def staff_assessment_history(data: StaffHistoryRequest, db: Session = Depends(ge
         }
         for pred in history
     ]
-    db.add(StaffLookup(user_id=user.id, bank="internal",
-                       applicant_id=applicant.id if applicant else None))
-    db.commit()
+    record_staff_lookup(db, user.id, applicant.id if applicant else None)
     return {'assessments': assessments}
 
 
@@ -106,63 +109,59 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
     Returns:
         - Applicant summary (visits, approved, rejected)
         - Last visit full detail (decision, inputs, SHAP)
-        - Full prediction history
+        - Visit totals across staff accounts
     """
     # Get applicant
-    applicant, history = get_applicant_history(db, cnic, user.id)
+    applicant, history = get_applicant_history(db, cnic, shared=True)
 
     if not applicant:
+        record_staff_lookup(db, user.id, None)
         raise HTTPException(
             status_code=404,
             detail=f"No applicant found with CNIC: {cnic}"
         )
 
-    # Build prediction records
-    prediction_records = []
-    for pred in history:
-        # Get inputs for this prediction
-        inp = pred.inputs[0] if pred.inputs else None
-        exps = pred.explanations
+    pred = history[0]
+    # Get inputs for this prediction
+    inp = pred.inputs[0] if pred.inputs else None
+    exps = pred.explanations
 
-        # Build input record
-        input_record = InputRecord(
-            loan_amnt                 = inp.loan_amnt                 if inp else None,
-            loan_int_rate             = inp.loan_int_rate             if inp else None,
-            loan_grade                = inp.loan_grade                if inp else None,
-            loan_percent_income       = inp.loan_percent_income       if inp else None,
-            loan_intent               = inp.loan_intent               if inp else None,
-            person_income             = inp.person_income             if inp else None,
-            person_age                = inp.person_age                if inp else None,
-            person_emp_length         = inp.person_emp_length         if inp else None,
-            person_home_ownership     = inp.person_home_ownership     if inp else None,
-            cb_person_default_on_file = inp.cb_person_default_on_file if inp else None
-        ) if inp else None
+    # Build input record
+    input_record = InputRecord(
+        loan_amnt                 = inp.loan_amnt                 if inp else None,
+        loan_int_rate             = inp.loan_int_rate             if inp else None,
+        loan_grade                = inp.loan_grade                if inp else None,
+        loan_percent_income       = inp.loan_percent_income       if inp else None,
+        loan_intent               = inp.loan_intent               if inp else None,
+        person_income             = inp.person_income             if inp else None,
+        person_age                = inp.person_age                if inp else None,
+        person_emp_length         = inp.person_emp_length         if inp else None,
+        person_home_ownership     = inp.person_home_ownership     if inp else None,
+        cb_person_default_on_file = inp.cb_person_default_on_file if inp else None
+    ) if inp else None
 
-        # Build explanation records
-        exp_records = [
-            ExplanationRecord(
-                task          = e.task,
-                feature_name  = e.feature_name,
-                readable_name = e.readable_name,
-                shap_impact   = e.shap_impact,
-                direction     = e.direction
-            ) for e in exps
-        ]
+    # Build explanation records
+    exp_records = [
+        ExplanationRecord(
+            task          = e.task,
+            feature_name  = e.feature_name,
+            readable_name = e.readable_name,
+            shap_impact   = e.shap_impact,
+            direction     = e.direction
+        ) for e in exps
+    ]
 
-        prediction_records.append(PredictionRecord(
-            prediction_id       = pred.id,
-            decision            = pred.decision,
-            default_probability = pred.default_probability,
-            interest_rate       = pred.interest_rate,
-            cluster_label       = pred.cluster_label,
-            inputs              = input_record,
-            explanations        = exp_records
-        ))
+    last_visit = PredictionRecord(
+        prediction_id       = pred.id,
+        decision            = pred.decision,
+        default_probability = pred.default_probability,
+        interest_rate       = pred.interest_rate,
+        cluster_label       = pred.cluster_label,
+        inputs              = input_record,
+        explanations        = exp_records
+    )
 
-    # Last visit = most recent prediction
-    last_visit = prediction_records[0] if prediction_records else None
-
-    return ApplicantResponse(
+    profile = ApplicantResponse(
         cnic               = applicant.cnic,
         first_seen         = str(history[-1].timestamp),
         last_seen          = str(history[0].timestamp),
@@ -174,8 +173,9 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
         last_interest_rate = (last_visit.interest_rate if last_visit.interest_rate is not None
                               else last_visit.inputs.loan_int_rate if last_visit.inputs else None),
         last_visit         = last_visit,
-        #history            = prediction_records   -> we can uncomment it but for now no
     )
+    record_staff_lookup(db, user.id, applicant.id)
+    return profile
 
 
 @router.delete("/applicant/{cnic}", tags=["Applicant"])
