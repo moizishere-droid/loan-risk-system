@@ -156,3 +156,16 @@ hr { border-color: var(--lr-line); }
   [data-testid="collapsedControl"] { min-width: 44px; min-height: 44px; }
 }
 @media(prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+
+@media(max-width: 800px) {
+  [data-testid="stHorizontalBlock"]:has(.auth-story) > [data-testid="column"]:has(.auth-story) {
+    display: none;
+  }
+  [data-testid="stHorizontalBlock"]:has(.auth-story) > [data-testid="column"]:not(:has(.auth-story)) {
+    width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 100% !important;
+  }
+  .main:has(.auth-story) .header-rule { margin-bottom: 10px; }
+  [data-testid="stHorizontalBlock"]:has(.auth-story) [data-testid="stVerticalBlock"] { gap: .7rem; }
+}

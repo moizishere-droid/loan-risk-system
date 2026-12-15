@@ -14,7 +14,9 @@ fs.mkdirSync(output, { recursive: true });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
     await page.goto(process.env.LOAN_BROWSER_URL || 'http://127.0.0.1:17860');
-    await page.getByRole('button', { name: 'Get started →', exact: true }).waitFor();
+    const navigation = page.locator('[data-testid="stHorizontalBlock"]:has(.brand-marker)');
+    const navButton = name => navigation.getByRole('button', { name, exact: true });
+    await navButton('Log in').waitFor();
     async function checkPrimaryContrast(button) {
       await button.hover();
       const contrast = await button.evaluate(element => {
@@ -33,7 +35,6 @@ fs.mkdirSync(output, { recursive: true });
       assert.ok(contrast >= 4.5, `Primary hover contrast below 4.5: ${contrast}`);
       console.log(`Primary hover contrast: ${contrast.toFixed(2)}:1 PASS`);
     }
-    await checkPrimaryContrast(page.getByRole('button', { name: 'Get started →', exact: true }));
     async function check(name, width) {
       await page.setViewportSize({ width, height: 1000 });
       await page.waitForTimeout(300);
@@ -90,8 +91,19 @@ fs.mkdirSync(output, { recursive: true });
       await page.getByRole('heading', { name: name.charAt(0) + name.slice(1).toLowerCase(), exact: true }).waitFor();
     }
     await sizes('landing');
-    await page.getByRole('button', { name: 'Get started →', exact: true }).click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await navButton('Workspace').count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Get started →', exact: true }).count(), 0);
+    await navButton('Log in').click();
+    const login = page.getByRole('heading', { name: 'Welcome back', exact: true });
+    await login.waitFor();
+    await page.waitForFunction(() => document.querySelector('.auth-story')?.getBoundingClientRect().height === 0);
+    assert.ok((await login.boundingBox()).y < 400, 'Login heading should appear near the top on mobile');
+    await checkPrimaryContrast(page.getByRole('button', { name: 'Log in →', exact: true }));
+    await navButton('Create account').click();
     await page.getByLabel('Full name', { exact: true }).waitFor();
+    const signup = page.getByRole('heading', { name: 'Create your account', exact: true });
+    assert.ok((await signup.boundingBox()).y < 400, 'Signup heading should appear near the top on mobile');
     await sizes('signup');
     await page.getByLabel('Full name', { exact: true }).fill('Browser Check');
     await page.getByLabel('Email address', { exact: true }).fill(`browser-${Date.now()}@example.com`);
@@ -102,10 +114,22 @@ fs.mkdirSync(output, { recursive: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForFunction(() => Boolean(JSON.parse(
       sessionStorage.getItem('loan-risk-assessment.session.v1') || '{}').token));
+    await page.getByRole('button', { name: /Loan Risk Assessment/ }).click();
+    await page.locator('.hero').waitFor();
+    await page.waitForFunction(() => JSON.parse(
+      sessionStorage.getItem('loan-risk-assessment.session.v1') || '{}').page === 'Home');
+    await page.addInitScript(() => {
+      window.landingFlashed = false;
+      new MutationObserver(() => {
+        if (document.querySelector('.hero')) window.landingFlashed = true;
+      }).observe(document, { childList: true, subtree: true });
+    });
     await page.reload();
     await page.getByRole('heading', { name: 'New applicant', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.landingFlashed), false,
+      'Signed-in refresh displayed Home before restoring the workspace');
     await page.getByRole('button', { name: /Loan Risk Assessment/ }).click();
-    await page.getByRole('button', { name: 'Get started →', exact: true }).waitFor();
+    await page.locator('.hero').waitFor();
     await page.getByRole('button', { name: 'Log out', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Workspace', exact: true }).click();
     await page.getByRole('heading', { name: 'New applicant', exact: true }).waitFor();

@@ -40,6 +40,12 @@ class FrontendTests(unittest.TestCase):
         self.mock = patch('requests.request', side_effect=fake_request)
         self.request = self.mock.start()
         self.addCleanup(self.mock.stop)
+        # AppTest does not execute browser-side Streamlit components.
+        self.saved_browser_session = {}
+        component = patch('streamlit.components.v1.declare_component',
+                          return_value=lambda **kwargs: self.saved_browser_session if kwargs['action'] == 'read' else None)
+        component.start()
+        self.addCleanup(component.stop)
         self.ui = AppTest.from_file(APP).run(timeout=20)
         self.assertFalse(self.ui.exception)
 
@@ -59,7 +65,11 @@ class FrontendTests(unittest.TestCase):
 
     def test_public_landing_authentication_and_themes(self):
         self.request.assert_not_called()
-        self.button('Get started →').click().run()
+        self.assertNotIn('Workspace', [b.label for b in self.ui.button])
+        self.assertNotIn('Get started →', [b.label for b in self.ui.button])
+        self.button('Log in').click().run()
+        self.assertTrue(any(h.value == 'Welcome back' for h in self.ui.subheader))
+        self.button('Create account').click().run()
         self.assertFalse(self.ui.exception)
         self.text('Full name').set_value('Test Person')
         self.text('Email address').set_value('test@example.com')
@@ -88,6 +98,20 @@ class FrontendTests(unittest.TestCase):
         self.assertFalse(self.ui.exception)
         self.assertNotIn('token', self.ui.session_state)
         self.assertEqual(self.ui.session_state['page'], 'Log in')
+
+    def test_refresh_waits_for_browser_session_before_showing_workspace(self):
+        self.saved_browser_session = None
+        refreshed = AppTest.from_file(APP).run(timeout=20)
+        self.assertFalse(refreshed.button)
+        self.assertTrue(any('Restoring your session' in item.value for item in refreshed.caption))
+        self.saved_browser_session = {'token': 'test-token', 'page': 'Home',
+                                      'workflow': 'Bank Assessment History'}
+        refreshed.run()
+        self.assertFalse(refreshed.exception)
+        self.assertEqual(refreshed.session_state['page'], 'Workspace')
+        self.assertEqual(refreshed.session_state['workflow'], 'New Applicant')
+        self.assertIn('Log out', [b.label for b in refreshed.button])
+        self.assertNotIn('Log in', [b.label for b in refreshed.button])
 
     def test_both_prediction_forms_and_results(self):
         self.workspace()

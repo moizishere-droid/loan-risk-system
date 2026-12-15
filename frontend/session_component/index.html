@@ -5,6 +5,7 @@
 <script>
   const storageKey = "loan-risk-assessment.session.v1";
   let sentInitialState = false;
+  let lastPage = null;
 
   function send(type, payload) {
     window.parent.postMessage({isStreamlitMessage: true, type, ...payload}, "*");
@@ -21,8 +22,21 @@
       } catch (_) {
         // Storage may be blocked in private browsing or an embedded Space.
       }
+      lastPage = saved.token ? "Workspace" : "Home";
       send("streamlit:setComponentValue", {value: saved, dataType: "json"});
     } else if (args.action === "write") {
+      if (lastPage !== args.page) {
+        // The component shares the app origin. Reset Streamlit's scroll
+        // container when navigation changes, without moving input reruns.
+        requestAnimationFrame(() => {
+          try {
+            window.parent.document.querySelector("section.main")?.scrollTo(0, 0);
+          } catch (_) {
+            // The form-first layout still works in restricted embeddings.
+          }
+        });
+      }
+      lastPage = args.page;
       try {
         if (args.token) {
           sessionStorage.setItem(storageKey, JSON.stringify({

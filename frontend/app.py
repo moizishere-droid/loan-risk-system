@@ -29,18 +29,21 @@ def restore_browser_session():
         return
     saved = browser_session(action='read', key='browser_session', default=None)
     if saved is None:
-        return
+        # Wait for the browser component before rendering any page. This
+        # prevents a signed-in reload from briefly showing the public landing.
+        st.caption('Restoring your session…')
+        st.stop()
     state.browser_session_initialized = True
     if not isinstance(saved, dict) or not isinstance(saved.get('token'), str) or not saved['token']:
         return
     state.token = saved['token']
+    state.page = 'Workspace'
+    state.workflow = 'New Applicant'
     user = api_request('GET', '/auth/me', timeout=10)
     if user is None:
-        return
+        st.button('Retry connection')
+        st.stop()
     state.user = user
-    state.page = saved.get('page') if saved.get('page') in ('Home', 'Workspace') else 'Workspace'
-    if saved.get('workflow') in ('New Applicant', 'Existing Loan', 'Applicant Profile', 'Bank Assessment History'):
-        state.workflow = saved['workflow']
 
 
 def navigate(page):
@@ -110,13 +113,15 @@ def render_header():
     with home:
         st.button('Home', use_container_width=True, on_click=select_page, args=('Home',))
     with workspace:
-        st.button('Workspace', use_container_width=True, on_click=select_page,
-                  args=('Workspace' if st.session_state.get('token') else 'Log in',))
+        if st.session_state.get('token'):
+            st.button('Workspace', use_container_width=True, on_click=select_page, args=('Workspace',))
+        else:
+            st.button('Log in', use_container_width=True, on_click=select_page, args=('Log in',))
     with account:
         if st.session_state.get('token'):
             st.button('Log out', use_container_width=True, on_click=logout)
         else:
-            st.button('Log in', use_container_width=True, on_click=select_page, args=('Log in',))
+            st.button('Create account', use_container_width=True, on_click=select_page, args=('Sign up',))
     with theme:
         st.button('◐', key='theme_toggle',
                   use_container_width=True, on_click=toggle_appearance)
@@ -134,13 +139,6 @@ def landing():
                     '<h1>Better insight.<br>Confident lending.</h1>'
                     '<p>Assess loan risk, estimate interest rates, and understand the factors '
                     'behind every prediction — in one focused workspace.</p></div>', unsafe_allow_html=True)
-        a, b = st.columns(2)
-        with a:
-            if st.button('Get started →', type='primary', use_container_width=True):
-                navigate('Workspace' if st.session_state.get('token') else 'Sign up')
-        with b:
-            if st.button('Open workspace', use_container_width=True):
-                navigate('Workspace' if st.session_state.get('token') else 'Log in')
     with right:
         st.markdown('''<div class="overview"><div class="overline">ASSESSMENT OVERVIEW <span>Illustrative data</span></div>
 <div class="pill">Assessment complete</div><h2 class="approved">Approved</h2>
@@ -201,9 +199,6 @@ predictions, and explanations together.</p><div>01 &nbsp; Assess new and existin
                         st.session_state.token = result['token']
                         st.session_state.user = result['user']
                         navigate('Workspace')
-            st.caption('Already have an account?' if signup else 'New here?')
-            if st.button('Log in' if signup else 'Create account', key='auth_switch', use_container_width=True):
-                navigate('Log in' if signup else 'Sign up')
 
 
 def input_form(existing=False):
@@ -431,7 +426,6 @@ def workspace():
 
 def main():
     st.session_state.setdefault('page', 'Home')
-    restore_browser_session()
     appearance = st.session_state.setdefault('appearance', 'Light')
     css = (Path(__file__).parent / 'ui' / 'styles.css').read_text(encoding='utf-8')
     palette = '''--lr-bg:#151a18;--lr-paper:#1c2420;--lr-text:#edf4ef;--lr-muted:#adbbb2;
@@ -439,6 +433,7 @@ def main():
     --lr-bg:#f7f9f8;--lr-paper:#fff;--lr-text:#202e28;--lr-muted:#65756c;
     --lr-line:#dfe7e2;--lr-accent:#246f60;--lr-accent-hover:#18584b;--lr-soft:#edf5f1;--lr-on:#fff;color-scheme:light;'''
     st.markdown(f'<style>:root{{{palette}}}{css}</style>', unsafe_allow_html=True)
+    restore_browser_session()
     render_header()
     if st.session_state.get('notice'):
         st.info(st.session_state.pop('notice'))
