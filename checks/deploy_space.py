@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SPACE_ID='Abdulmoiz123/loan-risk-app'
 PATTERNS=['Dockerfile','README.md','.dockerignore','.gitattributes','requirements.txt',
     'download_models.py','start_space.py','api/*.py','database/*.py','src/*.py',
-    'frontend/*.py','frontend/ui/*.css','models/artifact_manifest.json',
+    'frontend/*.py','frontend/ui/*.css','frontend/session_component/*.html','models/artifact_manifest.json',
     'models/Notebook_pipelines/*.joblib','models/Project_Parameter_Files/feature_lists.json',
     'models/Project_Parameter_Files/Evalution_result/final_model_config.json',
     'docs/**','notebook/*.ipynb','checks/*.py','requirements-dev.txt','config/config.yaml','pyproject.toml','LICENSE']

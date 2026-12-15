@@ -2,26 +2,70 @@
 import html
 import os
 import re
+import time
 from pathlib import Path
 from urllib.parse import quote
 
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 
 API_URL = os.getenv('API_URL', 'http://127.0.0.1:8000').rstrip('/')
 st.set_page_config(page_title='Loan Risk Assessment', page_icon='🏦', layout='wide')
+
+browser_session = components.declare_component(
+    'loan_browser_session', path=str(Path(__file__).parent / 'session_component'))
+
+
+def restore_browser_session():
+    """Keep the bearer session across reloads in this browser tab."""
+    state = st.session_state
+    initialized = state.get('browser_session_initialized', False)
+    if initialized or state.get('token'):
+        state.browser_session_initialized = True
+        browser_session(action='write', token=state.get('token'),
+                        page=state.get('page', 'Home'), workflow=state.get('workflow'),
+                        key='browser_session')
+        return
+    saved = browser_session(action='read', key='browser_session', default=None)
+    if saved is None:
+        return
+    state.browser_session_initialized = True
+    if not isinstance(saved, dict) or not isinstance(saved.get('token'), str) or not saved['token']:
+        return
+    state.token = saved['token']
+    user = api_request('GET', '/auth/me', timeout=10)
+    if user is None:
+        return
+    state.user = user
+    state.page = saved.get('page') if saved.get('page') in ('Home', 'Workspace') else 'Workspace'
+    if saved.get('workflow') in ('New Applicant', 'Existing Loan', 'Applicant Profile', 'Bank Assessment History'):
+        state.workflow = saved['workflow']
 
 
 def navigate(page):
     st.session_state.page = page
     st.rerun()
 
+def select_page(page):
+    st.session_state.page = page
+
+
+def logout():
+    try:
+        requests.post(f'{API_URL}/auth/logout',
+                      headers={'Authorization': f'Bearer {st.session_state.token}'}, timeout=10)
+    except requests.RequestException:
+        pass
+    clear_account()
+
 
 def clear_account():
     for key in list(st.session_state):
-        if key != 'appearance':
+        if key not in ('appearance', 'browser_session_initialized'):
             del st.session_state[key]
     st.session_state.page = 'Log in'
+    st.session_state.browser_session_initialized = True
 
 
 def api_request(method, path, **kwargs):
@@ -60,25 +104,19 @@ def heading(eyebrow, title, subtitle=''):
 def render_header():
     brand, home, workspace, account, theme = st.columns([4, 1, 1.4, 1.4, 0.6])
     with brand:
-        st.markdown('<div class="brand"><span>▥</span> Loan Risk Assessment</div>', unsafe_allow_html=True)
+        st.markdown('<div class="brand-marker"></div>', unsafe_allow_html=True)
+        st.button('Loan Risk Assessment', key='brand_home', use_container_width=True,
+                  on_click=select_page, args=('Home',))
     with home:
-        if st.button('Home', use_container_width=True):
-            navigate('Home')
+        st.button('Home', use_container_width=True, on_click=select_page, args=('Home',))
     with workspace:
-        if st.button('Workspace', use_container_width=True):
-            navigate('Workspace' if st.session_state.get('token') else 'Log in')
+        st.button('Workspace', use_container_width=True, on_click=select_page,
+                  args=('Workspace' if st.session_state.get('token') else 'Log in',))
     with account:
         if st.session_state.get('token'):
-            if st.button('Log out', use_container_width=True):
-                try:
-                    requests.post(f'{API_URL}/auth/logout',
-                                  headers={'Authorization': f'Bearer {st.session_state.token}'}, timeout=10)
-                except requests.RequestException:
-                    pass
-                clear_account()
-                st.rerun()
-        elif st.button('Log in', use_container_width=True):
-            navigate('Log in')
+            st.button('Log out', use_container_width=True, on_click=logout)
+        else:
+            st.button('Log in', use_container_width=True, on_click=select_page, args=('Log in',))
     with theme:
         st.button('◐', key='theme_toggle',
                   use_container_width=True, on_click=toggle_appearance)
@@ -372,14 +410,18 @@ def workspace():
                     unsafe_allow_html=True)
         st.caption('Authorized staff at your bank can review your assessments.')
     if section in ['New Applicant', 'Existing Loan']:
-        health = api_request('GET', '/health', timeout=10)
-        if health is None:
-            return
-        if health.get('status') != 'healthy' or not health.get('models') or not all(
-                value is True for value in health['models'].values()):
-            st.info('The prediction service is starting. Please retry in a moment.')
-            st.button('Retry connection')
-            return
+        # A healthy model service does not need another database readiness check
+        # on every widget rerun. Failures are checked again on the next attempt.
+        if time.monotonic() - st.session_state.get('ready_at', float('-inf')) >= 15:
+            health = api_request('GET', '/health', timeout=10)
+            if health is None:
+                return
+            if health.get('status') != 'healthy' or not health.get('models') or not all(
+                    value is True for value in health['models'].values()):
+                st.info('The prediction service is starting. Please retry in a moment.')
+                st.button('Retry connection')
+                return
+            st.session_state.ready_at = time.monotonic()
         assessment(section == 'Existing Loan')
     elif section == 'Bank Assessment History':
         bank_assessments()
@@ -389,12 +431,13 @@ def workspace():
 
 def main():
     st.session_state.setdefault('page', 'Home')
+    restore_browser_session()
     appearance = st.session_state.setdefault('appearance', 'Light')
     css = (Path(__file__).parent / 'ui' / 'styles.css').read_text(encoding='utf-8')
     palette = '''--lr-bg:#151a18;--lr-paper:#1c2420;--lr-text:#edf4ef;--lr-muted:#adbbb2;
-    --lr-line:#36483d;--lr-accent:#99d9c8;--lr-soft:#253e33;--lr-on:#123428;color-scheme:dark;''' if appearance == 'Dark' else '''
+    --lr-line:#36483d;--lr-accent:#99d9c8;--lr-accent-hover:#b8eddf;--lr-soft:#253e33;--lr-on:#123428;color-scheme:dark;''' if appearance == 'Dark' else '''
     --lr-bg:#f7f9f8;--lr-paper:#fff;--lr-text:#202e28;--lr-muted:#65756c;
-    --lr-line:#dfe7e2;--lr-accent:#246f60;--lr-soft:#edf5f1;--lr-on:#fff;color-scheme:light;'''
+    --lr-line:#dfe7e2;--lr-accent:#246f60;--lr-accent-hover:#18584b;--lr-soft:#edf5f1;--lr-on:#fff;color-scheme:light;'''
     st.markdown(f'<style>:root{{{palette}}}{css}</style>', unsafe_allow_html=True)
     render_header()
     if st.session_state.get('notice'):

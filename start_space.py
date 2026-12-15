@@ -18,6 +18,20 @@ def run_api():
     download_all()
     uvicorn.run("api.main:app", host="127.0.0.1", port=int(os.getenv("LOAN_API_PORT", "8000")))
 
+def run_ui():
+    from streamlit.web import cli
+    from streamlit.web.server.server import TORNADO_SETTINGS
+
+    # Streamlit 1.29 sets a 1-second ping interval and 30-second timeout.
+    # Newer Tornado caps the timeout at the interval, making the effective
+    # timeout only one second. Give slower mobile connections time to respond.
+    TORNADO_SETTINGS.update(websocket_ping_interval=15, websocket_ping_timeout=15)
+    sys.argv = ["streamlit", "run", "frontend/app.py",
+                "--server.address=0.0.0.0",
+                f"--server.port={int(os.getenv('LOAN_UI_PORT', '7860'))}",
+                "--server.headless=true", "--browser.gatherUsageStats=false"]
+    cli.main()
+
 
 def stop_children(children):
     for child in children:
@@ -39,6 +53,9 @@ def main():
     if sys.argv[1:] == ["--api-worker"]:
         run_api()
         return 0
+    if sys.argv[1:] == ["--ui-worker"]:
+        run_ui()
+        return 0
 
     env = os.environ.copy()
     # Override an old API_URL in .env or Space settings: both services are local.
@@ -58,9 +75,7 @@ def main():
     try:
         commands = [
             [sys.executable, "-u", str(ROOT / "start_space.py"), "--api-worker"],
-            [sys.executable, "-m", "streamlit", "run", "frontend/app.py",
-             "--server.address=0.0.0.0", f"--server.port={int(env.get('LOAN_UI_PORT', '7860'))}",
-             "--server.headless=true", "--browser.gatherUsageStats=false"],
+            [sys.executable, "-u", str(ROOT / "start_space.py"), "--ui-worker"],
         ]
         for command in commands:
             children.append(subprocess.Popen(command, cwd=ROOT, env=env))

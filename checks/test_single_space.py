@@ -45,6 +45,16 @@ class ReadinessTests(unittest.TestCase):
 
 
 class LauncherTests(unittest.TestCase):
+    def test_ui_worker_uses_mobile_tolerant_websocket_heartbeat(self):
+        from streamlit.web.server.server import TORNADO_SETTINGS
+
+        with patch.dict(TORNADO_SETTINGS), patch('streamlit.web.cli.main') as cli, \
+             patch('start_space.sys.argv', ['start_space.py', '--ui-worker']):
+            start_space.run_ui()
+            self.assertEqual(TORNADO_SETTINGS['websocket_ping_interval'], 15)
+            self.assertEqual(TORNADO_SETTINGS['websocket_ping_timeout'], 15)
+            cli.assert_called_once()
+
     def test_child_failure_stops_other_service_and_forces_internal_url(self):
         api = Mock()
         api.poll.return_value = 7
