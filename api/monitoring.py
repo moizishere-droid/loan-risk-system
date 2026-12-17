@@ -111,7 +111,7 @@ def compare(reference, current, source):
         if not math.isfinite(score):
             raise ValueError('A drift metric was not finite.')
         factors.append({'feature': field, 'label': LABELS[field], 'score': score,
-                        'threshold': float(data['threshold']), 'drift': bool(data['drift_detected']),
+                        'threshold': float(data['stattest_threshold']), 'drift': bool(data['drift_detected']),
                         'method': data['stattest_name'],
                         'distribution': aggregate_distribution(reference, current, field)})
     drifted = sum(f['drift'] for f in factors)

@@ -36,7 +36,8 @@ class MonitoringTests(unittest.TestCase):
     def test_only_allowed_features_are_returned(self):
         frame = dataset().assign(cnic='00000-0000000-0', loan_status=1, loan_int_rate=12)
         self.assertEqual(list(monitoring.clean_frame(frame).columns), monitoring.FEATURES)
-        fixture = {field: dict(drift_score=.2, threshold=.1, drift_detected=True,
+        # Match Evidently's serialized report, not the internal metric object.
+        fixture = {field: dict(drift_score=.2, stattest_threshold=.1, drift_detected=True,
                                stattest_name='distance') for field in monitoring.FEATURES}
         with patch.object(monitoring, 'evidently_scores', return_value=fixture):
             result = monitoring.compare(frame, frame, 'workspace')
@@ -44,6 +45,7 @@ class MonitoringTests(unittest.TestCase):
         self.assertNotIn('cnic', str(result))
         self.assertNotIn('loan_status', str(result))
         self.assertTrue(result['dataset_drift'])
+        self.assertTrue(all(f['threshold'] == monitoring.DISTANCE_THRESHOLD for f in result['factors']))
 
     def test_real_evidently_detects_deliberate_shift(self):
         if importlib.util.find_spec('evidently') is None:
@@ -53,6 +55,7 @@ class MonitoringTests(unittest.TestCase):
         reference = dataset()
         stable = monitoring.compare(reference, reference.copy(), 'holdout')
         self.assertEqual(stable['drifted_features'], 0)
+        self.assertTrue(all(f['threshold'] == monitoring.DISTANCE_THRESHOLD for f in stable['factors']))
         shifted = reference.copy()
         shifted['person_age'] += 100
         shifted['loan_intent'] = 'C'
