@@ -16,7 +16,7 @@ fs.mkdirSync(output, { recursive: true });
     await page.goto(process.env.LOAN_BROWSER_URL || 'http://127.0.0.1:17860');
     const navigation = page.locator('[data-testid="stHorizontalBlock"]:has(.brand-marker)');
     const navButton = name => navigation.getByRole('button', { name, exact: true });
-    await navButton('Log in').waitFor();
+    await navButton('Workspace').waitFor();
     async function checkPrimaryContrast(button) {
       await button.hover();
       const contrast = await button.evaluate(element => {
@@ -56,13 +56,17 @@ fs.mkdirSync(output, { recursive: true });
           })
           .filter(el => { const r = el.getBoundingClientRect(); return r.left < -2 || r.right > innerWidth + 2; })
           .map(el => ({ text: el.textContent || el.getAttribute('aria-label'), rect: el.getBoundingClientRect().toJSON() }));
-        return { overflow, controls, mainWidth: main?.getBoundingClientRect().width };
+        const clippedTables = [...document.querySelectorAll('.lr-table-frame')]
+          .filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 2)
+          .map(el => el.querySelector('table')?.getAttribute('aria-label'));
+        return { overflow, controls, clippedTables, mainWidth: main?.getBoundingClientRect().width };
       });
       assert.equal(issues.overflow, false, `${name}/${width}: page overflows`);
+      assert.deepEqual(issues.clippedTables, [], `${name}/${width}: clipped table`);
       assert.deepEqual(issues.controls, [], `${name}/${width}: clipped controls: ${JSON.stringify(issues.controls)}`);
       const headerButtons = await page.locator('[data-testid="stHorizontalBlock"]:has(.brand-marker) button')
         .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
-      assert.equal(headerButtons.length, 5);
+      assert.equal(headerButtons.length, 4);
       for (let i = 0; i < headerButtons.length; i++) {
         for (let j = i + 1; j < headerButtons.length; j++) {
           const a = headerButtons[i], b = headerButtons[j];
@@ -92,51 +96,19 @@ fs.mkdirSync(output, { recursive: true });
     }
     await sizes('landing');
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await navButton('Workspace').count(), 0);
-    assert.equal(await page.getByRole('button', { name: 'Get started →', exact: true }).count(), 0);
-    await navButton('Log in').click();
-    const login = page.getByRole('heading', { name: 'Welcome back', exact: true });
-    await login.waitFor();
-    await page.waitForFunction(() => document.querySelector('.auth-story')?.getBoundingClientRect().height === 0);
-    assert.ok((await login.boundingBox()).y < 400, 'Login heading should appear near the top on mobile');
-    await checkPrimaryContrast(page.getByRole('button', { name: 'Log in →', exact: true }));
-    await navButton('Create account').click();
-    await page.getByLabel('Full name', { exact: true }).waitFor();
-    const signup = page.getByRole('heading', { name: 'Create your account', exact: true });
-    assert.ok((await signup.boundingBox()).y < 400, 'Signup heading should appear near the top on mobile');
-    await sizes('signup');
-    await page.getByLabel('Full name', { exact: true }).fill('Browser Check');
-    await page.getByLabel('Email address', { exact: true }).fill(`browser-${Date.now()}@example.com`);
-    await page.getByLabel('Password', { exact: true }).fill('browser-password-123');
-    await page.getByLabel('Confirm password', { exact: true }).fill('browser-password-123');
-    await page.getByRole('button', { name: 'Create account →', exact: true }).click();
+    await navButton('Workspace').click();
     await page.getByRole('heading', { name: 'New applicant', exact: true }).waitFor();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.waitForFunction(() => Boolean(JSON.parse(
-      sessionStorage.getItem('loan-risk-assessment.session.v1') || '{}').token));
-    await page.getByRole('button', { name: /Loan Risk Assessment/ }).click();
+    await navButton('Home').click();
     await page.locator('.hero').waitFor();
-    await page.waitForFunction(() => JSON.parse(
-      sessionStorage.getItem('loan-risk-assessment.session.v1') || '{}').page === 'Home');
-    await page.addInitScript(() => {
-      window.landingFlashed = false;
-      new MutationObserver(() => {
-        if (document.querySelector('.hero')) window.landingFlashed = true;
-      }).observe(document, { childList: true, subtree: true });
-    });
-    await page.reload();
-    await page.getByRole('heading', { name: 'New applicant', exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.landingFlashed), false,
-      'Signed-in refresh displayed Home before restoring the workspace');
-    await page.getByRole('button', { name: /Loan Risk Assessment/ }).click();
-    await page.locator('.hero').waitFor();
-    await page.getByRole('button', { name: 'Log out', exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Workspace', exact: true }).click();
+    await navButton('Workspace').click();
     await page.getByRole('heading', { name: 'New applicant', exact: true }).waitFor();
     await sizes('new-applicant');
     await page.getByLabel('CNIC', { exact: true }).fill('42101-1234567-1');
     await page.getByRole('button', { name: 'Run assessment →', exact: true }).click();
     await page.getByRole('heading', { name: 'Assessment results', exact: true }).waitFor();
+    await page.getByText('Model explanation details (SHAP)', {exact: true}).click();
+    await page.locator('.lr-table.shap').first().waitFor();
+    assert.equal(await page.getByRole('button', {name:'Download CSV', exact:true}).count(), 2);
     await sizes('results');
     await workflow('Existing Loan');
     await page.getByLabel('Assigned interest rate (%)', { exact: true }).waitFor();
@@ -144,20 +116,28 @@ fs.mkdirSync(output, { recursive: true });
     await workflow('Applicant Profile');
     await page.getByLabel('Applicant CNIC', { exact: true }).fill('42101-1234567-1');
     await page.getByRole('button', { name: 'Find applicant', exact: true }).click();
+    await page.getByText('Searching for the applicant and fetching profile details', {exact:false}).waitFor();
     await page.getByRole('heading', { name: 'Applicant summary', exact: true }).waitFor();
     await sizes('profile');
     await workflow('Bank Assessment History');
     await page.getByLabel('Applicant CNIC', { exact: true }).fill('42101-1234567-1');
     await page.getByRole('button', { name: 'Find assessments', exact: true }).click();
+    await page.getByText('Searching for the applicant and fetching assessment history', {exact:false}).waitFor();
+    await page.locator('.lr-table.history').waitFor();
     await sizes('bank-history');
+    const csv = page.waitForEvent('download');
+    await page.getByRole('button', {name:'Download CSV', exact:true}).click();
+    const downloaded = await csv;
+    assert.ok(downloaded.suggestedFilename().endsWith('.csv'));
+    await page.locator('.lr-table.history').waitFor();
+    assert.equal(await page.getByLabel('Search table', {exact:true}).count(), 0);
+    console.log('CSV download and retained history: PASS');
     await page.getByRole('button', { name: '◐', exact: true }).click();
     await check('dark-bank-history', 1440);
-    await page.getByRole('button', { name: 'Log out', exact: true }).click();
-    await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor();
-    await page.waitForFunction(() => !sessionStorage.getItem('loan-risk-assessment.session.v1'));
-    await sizes('login');
-    await check('dark-login', 390);
-    await checkPrimaryContrast(page.getByRole('button', { name: 'Log in →', exact: true }));
+    await check('dark-bank-history', 390);
+    await page.reload();
+    await page.locator('.hero').waitFor();
+    assert.equal(await page.getByRole('button', {name:'Log out',exact:true}).count(),0);
   } finally {
     await browser.close();
   }

@@ -1,7 +1,7 @@
 {
   "unit_and_ui": {
     "passed": true,
-    "output": "C:\\Users\\DELL\\Desktop\\loan-risk-system\\.venv\\Lib\\site-packages\\httpx\\_client.py:690: DeprecationWarning: The 'app' shortcut is now deprecated. Use the explicit style 'transport=WSGITransport(app=...)' instead.\n  warnings.warn(message, DeprecationWarning)\n.....Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nDOWNLOADED AND VERIFIED models_onnx/test.onnx\nAll model artifacts verified\nModel release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nVERIFIED models_onnx/test.onnx\nAll model artifacts verified\n.....Service exited with code 7; stopping the Space.\n...........\n----------------------------------------------------------------------\nRan 24 tests in 13.210s\n\nOK\n"
+    "output": "Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nDOWNLOADED AND VERIFIED models_onnx/test.onnx\nAll model artifacts verified\nModel release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n.Model release: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nVERIFIED models_onnx/test.onnx\nAll model artifacts verified\n.C:\\Users\\DELL\\Desktop\\loan-risk-system\\.venv\\Lib\\site-packages\\httpx\\_client.py:690: DeprecationWarning: The 'app' shortcut is now deprecated. Use the explicit style 'transport=WSGITransport(app=...)' instead.\n  warnings.warn(message, DeprecationWarning)\n.....Service exited with code 7; stopping the Space.\n.................\n----------------------------------------------------------------------\nRan 26 tests in 2.999s\n\nOK\n"
   },
   "notebook_source_match": {
     "passed": true,
@@ -9,6 +9,6 @@
   },
   "real_models_integration": {
     "passed": true,
-    "output": "API and model/database readiness: PASS\nStreamlit server: PASS\nLanding, account creation, and four workspace sections: PASS\nnew prediction with ONNX and SHAP: PASS\nexisting prediction with ONNX and SHAP: PASS\nApplicant persistence, lookup, and delete: PASS\n"
+    "output": "API and model/database readiness: PASS\nStreamlit server: PASS\nAccount-free landing and four workspace sections: PASS\nnew prediction with ONNX and SHAP: PASS\nexisting prediction with ONNX and SHAP: PASS\nApplicant persistence and read-only bank history: PASS\n"
   }
 }

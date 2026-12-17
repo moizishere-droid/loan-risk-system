@@ -4,7 +4,7 @@
 
 ## 1. Objective
 
-Build a portfolio application that takes a borrower profile, estimates risk and pricing when applicable, and stores a result that the signed-in account can revisit.
+Build a portfolio application that takes a borrower profile, estimates risk and pricing when applicable, and stores a result that visitors can revisit within the current demo workspace.
 
 ## 2. Main components
 
@@ -14,7 +14,7 @@ Build a portfolio application that takes a borrower profile, estimates risk and 
 | Rate estimation | Random Forest | Estimated interest rate in percentage units |
 | Borrower segmentation | Two-component spherical GMM | Cluster and membership confidence |
 | Explanation | SHAP on original fitted tree estimators | Factors that raise or lower the model output |
-| Application | Streamlit, FastAPI, SQLAlchemy and PostgreSQL | Authenticated assessments, account statistics, lookup and deletion |
+| Application | Streamlit, FastAPI, SQLAlchemy and PostgreSQL | Account-free assessments, workspace statistics, isolated read-only lookup and CSV exports |
 | Inference and packaging | ONNX Runtime and Docker | Portable scoring with pinned release assets |
 
 ## 3. Request walkthrough

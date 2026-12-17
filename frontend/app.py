@@ -1,81 +1,30 @@
-"""Streamlit landing, persistent accounts, and private loan assessments."""
+"""Account-free landing and isolated demonstration workspaces."""
 import html
 import os
 import re
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import quote
 
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
+from frontend.tables import render_factors, render_history, render_saved_inputs
 
 API_URL = os.getenv('API_URL', 'http://127.0.0.1:8000').rstrip('/')
 st.set_page_config(page_title='Loan Risk Assessment', page_icon='🏦', layout='wide')
-
-browser_session = components.declare_component(
-    'loan_browser_session', path=str(Path(__file__).parent / 'session_component'))
-
-
-def restore_browser_session():
-    """Keep the bearer session across reloads in this browser tab."""
-    state = st.session_state
-    initialized = state.get('browser_session_initialized', False)
-    if initialized or state.get('token'):
-        state.browser_session_initialized = True
-        browser_session(action='write', token=state.get('token'),
-                        page=state.get('page', 'Home'), workflow=state.get('workflow'),
-                        key='browser_session')
-        return
-    saved = browser_session(action='read', key='browser_session', default=None)
-    if saved is None:
-        # Wait for the browser component before rendering any page. This
-        # prevents a signed-in reload from briefly showing the public landing.
-        st.caption('Restoring your session…')
-        st.stop()
-    state.browser_session_initialized = True
-    if not isinstance(saved, dict) or not isinstance(saved.get('token'), str) or not saved['token']:
-        return
-    state.token = saved['token']
-    state.page = 'Workspace'
-    state.workflow = 'New Applicant'
-    user = api_request('GET', '/auth/me', timeout=10)
-    if user is None:
-        st.button('Retry connection')
-        st.stop()
-    state.user = user
-
-
-def navigate(page):
-    st.session_state.page = page
-    st.rerun()
 
 def select_page(page):
     st.session_state.page = page
 
 
-def logout():
-    try:
-        requests.post(f'{API_URL}/auth/logout',
-                      headers={'Authorization': f'Bearer {st.session_state.token}'}, timeout=10)
-    except requests.RequestException:
-        pass
-    clear_account()
-
-
-def clear_account():
-    for key in list(st.session_state):
-        if key not in ('appearance', 'browser_session_initialized'):
-            del st.session_state[key]
-    st.session_state.page = 'Log in'
-    st.session_state.browser_session_initialized = True
-
-
 def api_request(method, path, **kwargs):
     """Send mutations once, with no automatic prediction/deletion retries."""
     headers = {}
-    if st.session_state.get('token'):
-        headers['Authorization'] = f"Bearer {st.session_state.token}"
+    if path != '/health':
+        if 'workspace_key' not in st.session_state:
+            st.session_state.workspace_key = secrets.token_urlsafe(32)
+        headers['X-Workspace-Key'] = st.session_state.workspace_key
     try:
         response = requests.request(method, f'{API_URL}{path}', headers=headers,
                                     timeout=kwargs.pop('timeout', 60), **kwargs)
@@ -83,11 +32,7 @@ def api_request(method, path, **kwargs):
     except (requests.RequestException, ValueError):
         st.error('The assessment service is unavailable. Please try again in a moment.')
         return None
-    if response.status_code == 401 and st.session_state.get('token'):
-        clear_account()
-        st.session_state.notice = 'Your session has expired. Please log in again.'
-        st.rerun()
-    if not response.ok:
+    if response.status_code >= 400:
         detail = data.get('detail', 'We could not complete this request.') if isinstance(data, dict) else ''
         if isinstance(detail, list):
             detail = ' '.join(f"{item.get('loc', ['Input'])[-1]}: {item.get('msg', 'Invalid value')}"
@@ -105,7 +50,7 @@ def heading(eyebrow, title, subtitle=''):
 
 
 def render_header():
-    brand, home, workspace, account, theme = st.columns([4, 1, 1.4, 1.4, 0.6])
+    brand, home, workspace, theme = st.columns([5.4, 1, 1.4, 0.6])
     with brand:
         st.markdown('<div class="brand-marker"></div>', unsafe_allow_html=True)
         st.button('Loan Risk Assessment', key='brand_home', use_container_width=True,
@@ -113,15 +58,7 @@ def render_header():
     with home:
         st.button('Home', use_container_width=True, on_click=select_page, args=('Home',))
     with workspace:
-        if st.session_state.get('token'):
-            st.button('Workspace', use_container_width=True, on_click=select_page, args=('Workspace',))
-        else:
-            st.button('Log in', use_container_width=True, on_click=select_page, args=('Log in',))
-    with account:
-        if st.session_state.get('token'):
-            st.button('Log out', use_container_width=True, on_click=logout)
-        else:
-            st.button('Create account', use_container_width=True, on_click=select_page, args=('Sign up',))
+        st.button('Workspace', use_container_width=True, on_click=select_page, args=('Workspace',))
     with theme:
         st.button('◐', key='theme_toggle',
                   use_container_width=True, on_click=toggle_appearance)
@@ -154,58 +91,19 @@ def landing():
             ['One workspace. Two workflows.', 'Reasons you can follow.', 'Keep applicant context close.'],
             ['Evaluate a new applicant or review an existing loan with its assigned interest rate.',
              'See default probability, borrower segment, and the factors shaping each prediction.',
-             'Look up your previous assessments and manage applicant records in one place.']):
+             'Look up assessments and applicant records from your current demo workspace.']):
         with column:
             st.markdown(f'<div class="eyebrow">{number}</div>', unsafe_allow_html=True)
             st.subheader(title)
             st.caption(text)
 
 
-def authentication(signup=False):
-    story, form = st.columns([1, 1], gap='large')
-    with story:
-        st.markdown('''<div class="auth-story"><div class="eyebrow">Loan Assessment</div>
-<h2>Every decision<br>starts with clarity.</h2><p>Your assessment workspace brings applicant details,
-predictions, and explanations together.</p><div>01 &nbsp; Assess new and existing loans</div>
-<div>02 &nbsp; Understand prediction results</div><div>03 &nbsp; Revisit applicant profiles</div></div>''',
-                    unsafe_allow_html=True)
-    with form:
-        with st.container(border=True):
-            st.subheader('Create your account' if signup else 'Welcome back')
-            st.caption('Start your loan assessment workspace.' if signup else 'Log in to continue to your workspace.')
-            with st.form('signup' if signup else 'login', clear_on_submit=False):
-                name = st.text_input('Full name', max_chars=120) if signup else ''
-                email = st.text_input('Email address', max_chars=254, placeholder='you@example.com')
-                password = st.text_input('Password', type='password', max_chars=128,
-                                         help='Use at least 8 characters.')
-                confirm = st.text_input('Confirm password', type='password', max_chars=128) if signup else password
-                submitted = st.form_submit_button('Create account →' if signup else 'Log in →',
-                                                  type='primary', use_container_width=True)
-            if submitted:
-                if signup and not name.strip():
-                    st.error('Enter your full name.')
-                elif not email.strip() or len(password) < 8:
-                    st.error('Enter your email and a password of at least 8 characters.')
-                elif password != confirm:
-                    st.error('The passwords do not match.')
-                else:
-                    payload = {'email': email, 'password': password}
-                    if signup:
-                        payload['full_name'] = name
-                    with st.spinner('Creating your account…' if signup else 'Logging in…'):
-                        result = api_request('POST', '/auth/register' if signup else '/auth/login', json=payload)
-                    if result:
-                        clear_account()
-                        st.session_state.token = result['token']
-                        st.session_state.user = result['user']
-                        navigate('Workspace')
-
-
 def input_form(existing=False):
     st.markdown('#### 01 / Personal information')
     a, b = st.columns(2)
     with a:
-        cnic = st.text_input('CNIC', placeholder='42101-1234567-1', max_chars=15)
+        cnic = st.text_input('CNIC', placeholder='42101-1234567-1', max_chars=15,
+                             help='Use a fictional CNIC only. Do not enter real bank or applicant information.')
         income = st.number_input('Annual income ($)', min_value=1.0, value=50000.0, step=1000.0)
         home = st.selectbox('Home ownership', ['Rent', 'Own', 'Mortgage', 'Other']).upper()
     with b:
@@ -281,21 +179,17 @@ def show_result(data, assigned_rate=None):
                 st.progress(min(1.0, max(0.0, probability)))
     with st.expander('Model explanation details (SHAP)'):
         st.caption('SHAP explains model contributions relative to a background sample. Feature values are transformed inputs; contributions do not prove causes.')
-        st.markdown('**Decision factors**')
-        st.dataframe([{'Factor': r['readable_name'], 'SHAP impact': r['shap_impact'],
-                       'Direction': r['direction']} for r in
-                      cls['reasons_for_default'] + cls['reasons_against_default']], use_container_width=True)
+        render_factors('Decision factors', cls['reasons_for_default'] + cls['reasons_against_default'],
+                       key=f"decision-{data['prediction_id']}")
         if reg:
-            st.markdown('**Interest rate factors**')
-            st.dataframe([{'Factor': r['readable_name'], 'SHAP impact': r['shap_impact'],
-                           'Direction': r['direction']} for r in
-                          reg['reasons_high_rate'] + reg['reasons_low_rate']], use_container_width=True)
+            render_factors('Interest rate factors', reg['reasons_high_rate'] + reg['reasons_low_rate'],
+                           key=f"interest-rate-{data['prediction_id']}")
 
 
 def assessment(existing=False):
     heading('Assessment workspace', 'Existing loan' if existing else 'New applicant',
             'Assess risk using an existing loan’s assigned interest rate.' if existing else
-            'Build an applicant profile to estimate risk and interest rate.')
+            'Build an applicant profile to estimate risk and interest rate. Use fictional details only.')
     key = 'existing' if existing else 'new'
     with st.container(border=True):
         with st.form(f'{key}_assessment'):
@@ -333,15 +227,20 @@ def show_profile(data):
             if visit.get('default_probability') is not None:
                 st.caption(f"Default probability: {visit['default_probability']:.1%}")
             if visit.get('inputs'):
-                st.dataframe([{'Field': key.replace('_', ' ').title(), 'Value': str(value)}
-                              for key, value in visit['inputs'].items()], use_container_width=True)
+                render_saved_inputs(visit['inputs'], key=f"saved-inputs-{visit['prediction_id']}")
             if visit.get('explanations'):
-                st.dataframe(visit['explanations'], use_container_width=True)
+                explanations = visit['explanations']
+                labels = {'classification': 'Saved explanations: default risk',
+                          'regression': 'Saved explanations: interest rate'}
+                for task in dict.fromkeys(row.get('task') for row in explanations):
+                    group = [row for row in explanations if row.get('task') == task]
+                    render_factors(labels.get(task, 'Saved explanations'), group,
+                                   key=f"saved-{task}-{visit['prediction_id']}")
 
 
 def applicant_records():
     heading('Applicant records', 'Applicant profile',
-            'Find the latest saved visit for an applicant assessed by staff at your bank.')
+            'Find the latest saved visit for an applicant in this demo workspace.')
     with st.container(border=True):
         with st.form('profile_search'):
             cnic = st.text_input('Applicant CNIC', placeholder='42101-1234567-1', max_chars=15)
@@ -351,7 +250,8 @@ def applicant_records():
             if not valid_cnic(cnic.strip()):
                 st.error('Enter a valid CNIC.')
             else:
-                data = api_request('GET', f'/applicant/{quote(canonical_cnic(cnic.strip()), safe="")}')
+                with st.spinner('Searching for the applicant and fetching profile details…'):
+                    data = api_request('GET', f'/applicant/{quote(canonical_cnic(cnic.strip()), safe="")}')
                 if data:
                     st.session_state.profile_data = data
         data = st.session_state.get('profile_data')
@@ -366,28 +266,28 @@ def select_workflow(section):
 
 def bank_assessments():
     heading('Applicant records', 'Bank assessment history',
-            'Search assessments recorded by staff at your bank.')
+            'Search assessments recorded in this demo workspace.')
     with st.form('bank_assessment_search'):
         cnic = st.text_input('Applicant CNIC', max_chars=15)
         submitted = st.form_submit_button('Find assessments', type='primary')
     if submitted:
+        st.session_state.pop('bank_history_data', None)
         if not valid_cnic(cnic.strip()):
             st.error('Enter a valid CNIC: 13 digits or 42101-1234567-1.')
             return
-        data = api_request('POST', '/staff/assessment-history', json={'cnic': cnic.strip()})
+        with st.spinner('Searching for the applicant and fetching assessment history…'):
+            data = api_request('POST', '/assessment-history', json={'cnic': cnic.strip()})
         if data is not None:
-            if data['assessments']:
-                st.dataframe(data['assessments'], use_container_width=True)
-            else:
-                st.info('No assessments found for this CNIC at your bank.')
+            st.session_state.bank_history_data = data
+    data = st.session_state.get('bank_history_data')
+    if data is not None:
+        if data['assessments']:
+            render_history(data['assessments'], key='bank-assessment-history')
+        else:
+            st.info('No assessments found for this CNIC in your current workspace.')
 
 
 def workspace():
-    if not st.session_state.get('token'):
-        navigate('Log in')
-    user = api_request('GET', '/auth/me', timeout=10)
-    if user is None:
-        return
     with st.sidebar:
         st.markdown('<div class="eyebrow">Your workspace</div>', unsafe_allow_html=True)
         st.markdown('<div class="sidebar-heading">Loan management</div>', unsafe_allow_html=True)
@@ -397,13 +297,9 @@ def workspace():
             st.button(label, key=key, use_container_width=True,
                       type='primary' if section == label else 'secondary',
                       on_click=select_workflow, args=(label,))
-        name = html.escape(user['full_name'])
-        email = html.escape(user['email'])
-        initials = html.escape(''.join(part[0] for part in user['full_name'].split()[:2]).upper())
-        st.markdown(f'<div class="sidebar-account"><span class="sidebar-avatar">{initials}</span>'
-                    f'<div><strong>{name}</strong><div class="sidebar-email">{email}</div></div></div>',
-                    unsafe_allow_html=True)
-        st.caption('Authorized staff at your bank can review your assessments.')
+        st.markdown('<div class="sidebar-note-rule"></div>', unsafe_allow_html=True)
+        st.caption('Authorized staff at your bank can review assessments in a secured deployment.')
+        st.caption('Demo only. Use fictional CNICs and details. Records are accessible only in this session.')
     if section in ['New Applicant', 'Existing Loan']:
         # A healthy model service does not need another database readiness check
         # on every widget rerun. Failures are checked again on the next attempt.
@@ -429,19 +325,16 @@ def main():
     appearance = st.session_state.setdefault('appearance', 'Light')
     css = (Path(__file__).parent / 'ui' / 'styles.css').read_text(encoding='utf-8')
     palette = '''--lr-bg:#151a18;--lr-paper:#1c2420;--lr-text:#edf4ef;--lr-muted:#adbbb2;
-    --lr-line:#36483d;--lr-accent:#99d9c8;--lr-accent-hover:#b8eddf;--lr-soft:#253e33;--lr-on:#123428;color-scheme:dark;''' if appearance == 'Dark' else '''
+    --lr-line:#36483d;--lr-accent:#99d9c8;--lr-accent-hover:#b8eddf;--lr-soft:#253e33;--lr-on:#123428;
+    --lr-warn-bg:#453125;--lr-warn:#f7bf8d;color-scheme:dark;''' if appearance == 'Dark' else '''
     --lr-bg:#f7f9f8;--lr-paper:#fff;--lr-text:#202e28;--lr-muted:#65756c;
-    --lr-line:#dfe7e2;--lr-accent:#246f60;--lr-accent-hover:#18584b;--lr-soft:#edf5f1;--lr-on:#fff;color-scheme:light;'''
+    --lr-line:#dfe7e2;--lr-accent:#246f60;--lr-accent-hover:#18584b;--lr-soft:#edf5f1;--lr-on:#fff;
+    --lr-warn-bg:#fff3e7;--lr-warn:#8d4b13;color-scheme:light;'''
     st.markdown(f'<style>:root{{{palette}}}{css}</style>', unsafe_allow_html=True)
-    restore_browser_session()
     render_header()
-    if st.session_state.get('notice'):
-        st.info(st.session_state.pop('notice'))
     page = st.session_state.page
     if page == 'Home':
         landing()
-    elif page in ['Log in', 'Sign up']:
-        authentication(page == 'Sign up')
     else:
         workspace()
     st.markdown('<div class="footer">Loan Risk Assessment System <span>Assess · Understand · Manage</span></div>',

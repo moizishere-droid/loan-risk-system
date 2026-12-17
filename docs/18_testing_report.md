@@ -10,11 +10,11 @@ Verify notebook-to-source agreement, data and model integrity, and actual applic
 
 | Layer | What is checked | Recorded outcome |
 | --- | --- | --- |
-| Unit and UI tests | Account ownership, rollback, deletion, request validation, manifest behavior, Streamlit screens and supervisor exit behavior | 24 passing tests |
+| Unit and UI tests | Account-free navigation, session isolation, no account tables/routes, rollback, read-only lookups, validation, theme tables/CSV and supervisor behavior | 26 passing tests |
 | Notebook/source check | Notebook exports match the corresponding reusable Python definitions | 16 matches |
 | Release evaluation | Group isolation, target exclusion/alignment, training-statistics refits, feature reconstruction, full supervised ONNX parity and metrics | Assertions pass and metrics recorded |
-| Integration | API readiness, Streamlit health, registration, four private sections, both ONNX/SHAP workflows, persistence, lookup and deletion | All smoke checks pass |
-| PostgreSQL connectivity | Prior read-only Neon `SELECT 1` | Connectivity verified separately |
+| Integration | API readiness, Streamlit health, direct workspace, both ONNX/SHAP workflows, persistence, lookup isolation and blocked deletion | All smoke checks pass |
+| PostgreSQL connectivity | Current environment denied access to hosted PostgreSQL | No remote changes or deletion occurred |
 
 ## 3. Reproduce the local checks
 
@@ -31,4 +31,4 @@ The report override writes evaluation results to a temporary location. The integ
 
 ## 4. Scope and saved outputs
 
-[Application results](application_checks.json), [model evaluation results](verification_results.json), [integration harness](../checks/smoke_single_space.py), and [notebook verification script](../checks/check_notebook_sources.py). The prior isolated rebuild reproduced the saved evaluation metrics. These checks do not establish browser coverage across all viewports, container execution, throughput, or live hosted behavior.
+[Application results](application_checks.json), [model evaluation results](verification_results.json), [integration harness](../checks/smoke_single_space.py), and [notebook verification script](../checks/check_notebook_sources.py). The prior isolated rebuild reproduced the saved evaluation metrics. The browser fixture checked six screens at widths 320, 390, 768, 1024 and 1440 pixels and dark history at laptop/mobile sizes. No live hosted or Docker deployment was performed.

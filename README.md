@@ -12,13 +12,15 @@ pinned: false
 
 **Assess · Understand · Manage**
 
-I built this project to bring loan default prediction, interest-rate estimation and borrower segmentation into one application. It includes SHAP explanations, user accounts and saved applicant records.
+I built this project to bring loan default prediction, interest-rate estimation and borrower segmentation into one application. It includes SHAP explanations and saved applicant assessments in an account-free demo workspace.
 
 The stack is Python, LightGBM, scikit-learn, FastAPI, Streamlit, PostgreSQL and ONNX Runtime.
 
 **Author:** Abdul Moiz
 
 [Application](https://abdulmoiz123-loan-risk-app.hf.space/) · [Model repository](https://huggingface.co/Abdulmoiz123/loan-risk-models) · [GitHub](https://github.com/moizishere-droid/loan-risk-system)
+
+See the [updated project guide](docs/PROJECT_GUIDE.md) for the complete workflow, API, workspace isolation, and deployment commands.
 
 ## Results
 
@@ -48,7 +50,7 @@ I had already explored this public dataset before this training run, so I treat 
 
 ## Application
 
-Staff sign up and log in with their own email and password. Run this as an internal application with one bank per deployment and database. Signed-in staff can search exact CNICs in Bank Assessment History to review saved assessments across staff accounts. Applicant Profile shows the latest saved visit across staff accounts, including its inputs and explanations. Both lookup screens log searches, and saved assessments are read-only.
+Open the public landing page, select Workspace, and use fictional applicant details. Applicant Profile and Bank Assessment History show only assessments from the current browser session. Existing private records remain untouched and are not exposed by the new UI.
 
 New applicants receive an estimated rate, then classification and segmentation using that rate. Existing loans use their assigned rate. `APPROVED` and `REJECTED` are illustrative threshold-based recommendations. Cluster membership is not an approval probability or a profitability measurement. SHAP describes contributions to the model's output; it does not prove causes.
 
@@ -59,10 +61,10 @@ flowchart TD
     API --> P[Training-fitted preprocessing and features]
     P --> M[Selected ONNX models]
     API --> S[Original estimators · SHAP]
-    API --> DB[(PostgreSQL · account-scoped records)]
+    API --> DB[(PostgreSQL · isolated demo assessments)]
 ```
 
-The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQL remains external. Passwords are salted PBKDF2 hashes; stored session tokens are hashed, expire after 24 hours and are revoked on logout. There is no email verification or password recovery. The model-metadata table exists, but automatic model registration and monitoring are not implemented.
+The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQL remains external. No account, password or login session is required. Each Streamlit session generates a random workspace partition key, and the database stores its digest with the applicant. The current app creates new workspace tables without dropping previous tables. The model-metadata table exists, but automatic model registration and monitoring are not implemented.
 
 ## My workflow
 
@@ -113,7 +115,7 @@ To retrain the project, stop any running copy of the application and run `python
 
 ## API
 
-`POST /auth/register`, `/auth/login`, `/auth/logout`; `GET /auth/me`. Prediction, profile and statistics endpoints require a bearer token. Public endpoints: `GET /` and `/health`. Authenticated endpoints: `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; `POST /staff/assessment-history`.
+Public readiness endpoints: `GET /` and `/health`. The private API accepts an automatically generated `X-Workspace-Key` for `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; and `POST /assessment-history`. This key does not represent an account. No login or registration routes exist.
 
 ## Data, code and references
 

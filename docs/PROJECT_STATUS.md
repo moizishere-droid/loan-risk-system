@@ -1,6 +1,6 @@
-# Current project status · 4 November 2026
+# Current project status
 
-The Desktop project was updated in place. All final estimators were retrained after a shared group-isolated split. One current selected artifact set is retained.
+See the [project guide](PROJECT_GUIDE.md) for the current application and model workflow. All final estimators were retrained after a shared group-isolated split. One current selected artifact set is retained.
 
 | Task | Held-out rows | Current result |
 |---|---:|---|
@@ -30,6 +30,6 @@ These are results from a controlled rebuild of a previously explored public data
 
 ## Verification and remaining user steps
 
-The canonical local test outputs are `application_checks.json`. PostgreSQL read-only connectivity passed. The model upload manifest still has no remote revision until the user runs the model upload helper. Docker Desktop was not running, so the container build/run remains to be verified. The current remote live demo has not been updated by this work.
+Current local test outputs are in `application_checks.json`. The account-free release uses new isolated workspace tables and does not delete existing hosted data. Remote PostgreSQL access from the current environment was blocked; no live deployment was made. The runtime manifest pins the unchanged published model revision.
 
-Publish the selected model/data release first, then commit/push the updated source manifest, then upload the Space and review the live application. Exact commands are in `PUBLISH_COMMANDS.md`. The detailed phase-by-phase interview explanation is deferred until after the user's push and review, as requested.
+Push application updates to GitHub and upload the Space. A model upload is needed when the fitted artifacts change. See [deployment commands](PUBLISH_COMMANDS.md).

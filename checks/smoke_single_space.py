@@ -5,6 +5,7 @@ Requires the model files already downloaded. Does not use the configured Neon DB
 import os
 from pathlib import Path
 import socket
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -48,18 +49,11 @@ def main():
                 assert any('Better insight' in item.value for item in ui.markdown)
                 base = f'http://127.0.0.1:{api_port}'
                 client = requests.Session()
-                registration = client.post(f'{base}/auth/register', json={
-                    'email': 'smoke@example.com', 'full_name': 'Smoke Check',
-                    'password': 'test-password-123'}, timeout=10)
-                assert registration.status_code == 201, registration.text
-                token = registration.json()['token']
-                client.headers['Authorization'] = f'Bearer {token}'
-                ui.session_state['token'] = token
-                ui.session_state['page'] = 'Workspace'
-                ui.run(timeout=30)
+                client.headers['X-Workspace-Key'] = secrets.token_urlsafe(32)
+                next(b for b in ui.button if b.label == 'Workspace').click().run(timeout=30)
                 assert not ui.exception, ui.exception
                 assert len([b for b in ui.button if b.key and b.key.startswith('nav_')]) == 4
-                print('Landing, account creation, and four workspace sections: PASS', flush=True)
+                print('Account-free landing and four workspace sections: PASS', flush=True)
                 payload = dict(cnic='99999-0000000-0', loan_amnt=5000,
                                loan_grade='A', loan_intent='EDUCATION', loan_percent_income=0.08,
                                person_income=65000, person_age=35, person_emp_length=8.0,
@@ -80,8 +74,9 @@ def main():
                 assert response.status_code == 200 and response.json()['total_visits'] == 2, response.text
                 response = client.delete(f'{base}/applicant/{payload["cnic"]}', timeout=10)
                 assert response.status_code == 403, response.text
-                history = client.post(f'{base}/staff/assessment-history', json={'cnic': payload['cnic']}, timeout=10)
+                history = client.post(f'{base}/assessment-history', json={'cnic': payload['cnic']}, timeout=10)
                 assert history.status_code == 200 and len(history.json()['assessments']) == 2, history.text
+                assert requests.get(f'{base}/applicant/{payload["cnic"]}', headers={'X-Workspace-Key': secrets.token_urlsafe(32)}, timeout=10).status_code == 404
                 print('Applicant persistence and read-only bank history: PASS', flush=True)
             except BaseException:
                 print(log_path.read_text(encoding='utf-8', errors='replace')[-7000:])

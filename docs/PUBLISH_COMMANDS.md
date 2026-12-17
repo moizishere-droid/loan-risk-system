@@ -2,7 +2,30 @@
 
 The project was updated in `C:\Users\DELL\Desktop\loan-risk-system`. These commands are for **you** to run in PowerShell. Nothing has been pushed automatically. The trained models/data are already present locally; do not retrain again before this upload.
 
-## 1. Local checks
+## Application-only update (current UI release)
+
+The trained artifacts and manifest are unchanged. Do not run a database reset, retrain or republish models for this update. Existing database records remain untouched.
+
+```powershell
+Set-Location 'C:\Users\DELL\Desktop\loan-risk-system'
+$py = '.\.venv\Scripts\python.exe'
+& $py -m unittest discover -s checks -p 'test_*.py'
+& $py checks/check_notebook_sources.py
+& $py checks/smoke_single_space.py
+git status --short
+git add -A
+git diff --cached --name-only
+git commit -m "Implement account-free loan workspace and responsive tables"
+git push origin HEAD
+& $py checks/deploy_space.py
+& $py checks/deploy_space.py --upload
+```
+
+The new account-free tables are created on startup. The old tables and records are not dropped or copied into the new public workspace.
+
+After the Space is running, use `& $py checks/verify_space.py`.
+
+## 1. Local checks (full model release workflow)
 
 ```powershell
 Set-Location 'C:\Users\DELL\Desktop\loan-risk-system'
@@ -14,7 +37,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py checks/smoke_single_space.py
 ```
 
-Expected: 25 unit/UI checks pass; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to your Neon database.
+Expected: 26 unit/UI checks pass; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to Neon.
 
 Your existing `.env` is private and was preserved. It needs `HF_TOKEN` with write access to your model repository and Space, and your PostgreSQL `DATABASE_URL`. Review/edit it locally if necessary:
 
@@ -50,7 +73,7 @@ git commit -m 'Rebuild loan risk pipeline with grouped holdouts and verified inf
 git push origin HEAD
 ```
 
-Review the staged filenames before committing. `.env`, virtual environments, caches and large model/data files are ignored. The small fitted notebook transformers, selected configuration and manifest belong in the source commit. Deletions of obsolete helpers/results/figures and the already-removed guide are expected. If Git reports “nothing to commit,” continue only after confirming the latest changes are already committed and pushed.
+Review the staged filenames before committing. The obsolete account module, browser login-session component and account tests are intentionally removed. .env, virtual environments, caches and large model/data files remain ignored. The pinned trained artifacts are unchanged for an app-only update.
 
 Repository: [moizishere-droid/loan-risk-system](https://github.com/moizishere-droid/loan-risk-system).
 
@@ -92,7 +115,7 @@ After the Space finishes building:
 
 Expected: `Public UI, model/database startup and selected model revision: PASS`. The check compares the logged model revision with your local manifest. A nonzero return while building means to inspect the build/run logs and retry after startup. This is a read-only check and does not pause/delete other Spaces.
 
-Open the [live application](https://abdulmoiz123-loan-risk-app.hf.space/). Sign up with email and password and use fictional applicant details. Use an internal deployment for any bank records. Review both New Applicant and Existing Loan, signed reasons/SHAP, your saved profile, light/dark appearance and Bank Assessment History. The private API is deliberately not exposed as a separate public service.
+Open the [live application](https://abdulmoiz123-loan-risk-app.hf.space/). Home opens directly; select Workspace and use fictional applicant details. Review both workflows, theme-aware results and CSV downloads, and session-scoped Applicant Profile and Bank Assessment History. Previous hosted records are not deleted or exposed. The API remains private.
 
 ## Optional direct Python startup
 

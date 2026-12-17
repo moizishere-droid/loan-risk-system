@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 SPACE_ID='Abdulmoiz123/loan-risk-app'
 PATTERNS=['Dockerfile','README.md','.dockerignore','.gitattributes','requirements.txt',
     'download_models.py','start_space.py','api/*.py','database/*.py','src/*.py',
-    'frontend/*.py','frontend/ui/*.css','frontend/session_component/*.html','models/artifact_manifest.json',
+    'frontend/*.py','frontend/ui/*.css','models/artifact_manifest.json',
     'models/Notebook_pipelines/*.joblib','models/Project_Parameter_Files/feature_lists.json',
     'models/Project_Parameter_Files/Evalution_result/final_model_config.json',
     'docs/**','notebook/*.ipynb','checks/*.py','requirements-dev.txt','config/config.yaml','pyproject.toml','LICENSE']
@@ -43,7 +43,7 @@ def main():
         allow_patterns=PATTERNS,
         delete_patterns=['requirements.api.txt','requirements.frontend.txt',
             'requirements.space.txt','requirements_frozen.txt','Dockerfile.api','Dockerfile.frontend',
-            'SINGLE_SPACE_GUIDE.md'],commit_message='Deploy verified loan risk portfolio release')
+            'SINGLE_SPACE_GUIDE.md','api/auth.py','frontend/session_component/index.html','checks/test_accounts.py'],commit_message='Deploy verified loan risk portfolio release')
     print('Space commit:',result.oid)
     print('https://huggingface.co/spaces/'+SPACE_ID)
     return 0

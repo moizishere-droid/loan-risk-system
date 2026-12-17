@@ -183,6 +183,7 @@ class InputRecord(BaseModel):
     person_emp_length         : Optional[float] = None
     person_home_ownership     : Optional[str]   = None
     cb_person_default_on_file : Optional[str]   = None
+    cb_person_cred_hist_length : Optional[float] = None
 
 
 class ExplanationRecord(BaseModel):

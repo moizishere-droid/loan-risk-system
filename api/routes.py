@@ -1,8 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
+import hashlib
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from api.auth import current_user
-from database.database import StaffLookup, User
 
 from api.model_loader import is_loaded, get_model_status
 
@@ -22,6 +21,16 @@ from database.database import (
 
 
 router = APIRouter()
+
+
+def workspace_scope(x_workspace_key: str = Header(..., pattern=r'^[A-Za-z0-9_-]{43}$')):
+    """Opaque random workspace partition, generated automatically by the UI.
+
+    No account, password, login, or user/session table exists. The private API
+    hashes the partition key so stored records never contain the raw key.
+    """
+    return hashlib.sha256(x_workspace_key.encode('ascii')).hexdigest()
+
 
 # DEPENDENCY — DB SESSION
 def get_db():
@@ -65,57 +74,50 @@ def health(db: Session = Depends(get_db)):
     )
 
 @router.get("/stats", response_model=StatsResponse, tags=["Stats"])
-def stats(db: Session = Depends(get_db), user: User = Depends(current_user)):
+def stats(db: Session = Depends(get_db), scope: str = Depends(workspace_scope)):
     """
     Prediction statistics endpoint.
     Returns total, approved, rejected counts and averages.
     """
-    return get_prediction_stats(db, user.id)
+    return get_prediction_stats(db, scope)
 
 
 class StaffHistoryRequest(CnicInput):
     cnic: str
 
 
-def record_staff_lookup(db: Session, user_id: int, applicant_id: int | None):
-    db.add(StaffLookup(user_id=user_id, bank="internal", applicant_id=applicant_id))
-    db.commit()
-
-
-@router.post("/staff/assessment-history", tags=["Applicant"])
+@router.post("/assessment-history", tags=["Applicant"])
 def staff_assessment_history(data: StaffHistoryRequest, db: Session = Depends(get_db),
-                             user: User = Depends(current_user)):
-    applicant, history = get_applicant_history(db, data.cnic, shared=True)
+                             scope: str = Depends(workspace_scope)):
+    applicant, history = get_applicant_history(db, data.cnic, scope)
     assessments = [
         {
             'prediction_id': pred.id,
             'assessed_at': pred.timestamp,
-            'assessed_by': db.get(User, pred.ownership.user_id).full_name,
+            'assessed_by': 'Demo workspace',
             'model_decision': pred.decision,
             'default_probability': pred.default_probability,
             'interest_rate': pred.interest_rate,
         }
         for pred in history
     ]
-    record_staff_lookup(db, user.id, applicant.id if applicant else None)
     return {'assessments': assessments}
 
 
 # APPLICANT - GET BY CNIC
 @router.get("/applicant/{cnic}", response_model=ApplicantResponse,tags=["Applicant"])
-def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def get_applicant(cnic: str, db: Session = Depends(get_db), scope: str = Depends(workspace_scope)):
     """
     Get full applicant profile by CNIC.
     Returns:
         - Applicant summary (visits, approved, rejected)
         - Last visit full detail (decision, inputs, SHAP)
-        - Visit totals across staff accounts
+        - Visit totals within the current anonymous workspace
     """
     # Get applicant
-    applicant, history = get_applicant_history(db, cnic, shared=True)
+    applicant, history = get_applicant_history(db, cnic, scope)
 
     if not applicant:
-        record_staff_lookup(db, user.id, None)
         raise HTTPException(
             status_code=404,
             detail=f"No applicant found with CNIC: {cnic}"
@@ -137,7 +139,8 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
         person_age                = inp.person_age                if inp else None,
         person_emp_length         = inp.person_emp_length         if inp else None,
         person_home_ownership     = inp.person_home_ownership     if inp else None,
-        cb_person_default_on_file = inp.cb_person_default_on_file if inp else None
+        cb_person_default_on_file = inp.cb_person_default_on_file if inp else None,
+        cb_person_cred_hist_length = inp.cb_person_cred_hist_length if inp else None
     ) if inp else None
 
     # Build explanation records
@@ -174,17 +177,16 @@ def get_applicant(cnic: str, db: Session = Depends(get_db), user: User = Depends
                               else last_visit.inputs.loan_int_rate if last_visit.inputs else None),
         last_visit         = last_visit,
     )
-    record_staff_lookup(db, user.id, applicant.id)
     return profile
 
 
 @router.delete("/applicant/{cnic}", tags=["Applicant"])
-def delete_applicant(cnic: str, user: User = Depends(current_user)):
-    raise HTTPException(403, 'Staff assessments are read-only.')
+def delete_applicant(cnic: str, scope: str = Depends(workspace_scope)):
+    raise HTTPException(403, 'Assessments are read-only.')
 
 
 @router.post("/predict/new", response_model=PredictionResponse, tags=["Predict"])
-def predict_new(input_data : NewApplicantInput, db : Session = Depends(get_db), user: User = Depends(current_user)):
+def predict_new(input_data : NewApplicantInput, db : Session = Depends(get_db), scope: str = Depends(workspace_scope)):
     """
     New Applicant workflow.
     - No loan_int_rate provided
@@ -203,7 +205,7 @@ def predict_new(input_data : NewApplicantInput, db : Session = Depends(get_db), 
         saved = save_full_prediction(
             session         = db,
             cnic            = input_data.cnic,
-            user_id         = user.id,
+            workspace_key   = scope,
             prediction_data = result['prediction_data'],
             input_data      = result['input_data'],
             explanations = (
@@ -229,13 +231,13 @@ def predict_new(input_data : NewApplicantInput, db : Session = Depends(get_db), 
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Prediction failed: {str(e)}"
+            detail="Prediction failed. Please retry in a moment."
         )
 
 
 # PREDICT — EXISTING LOAN
 @router.post("/predict/existing", response_model=PredictionResponse, tags=["Predict"])
-def predict_existing(input_data : ExistingLoanInput, db : Session = Depends(get_db), user: User = Depends(current_user)):
+def predict_existing(input_data : ExistingLoanInput, db : Session = Depends(get_db), scope: str = Depends(workspace_scope)):
     """
     Existing Loan workflow.
     - loan_int_rate is provided
@@ -255,7 +257,7 @@ def predict_existing(input_data : ExistingLoanInput, db : Session = Depends(get_
         saved = save_full_prediction(
             session         = db,
             cnic            = input_data.cnic,
-            user_id         = user.id,
+            workspace_key   = scope,
             prediction_data = result['prediction_data'],
             input_data      = result['input_data'],
             explanations = (
@@ -277,5 +279,5 @@ def predict_existing(input_data : ExistingLoanInput, db : Session = Depends(get_
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Prediction failed: {str(e)}"
+            detail="Prediction failed. Please retry in a moment."
         )

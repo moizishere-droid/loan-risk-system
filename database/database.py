@@ -1,6 +1,6 @@
 import os
 
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, create_engine, desc
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, create_engine, desc
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from sqlalchemy.engine import URL
 from sqlalchemy.sql import func
@@ -32,46 +32,6 @@ Session = sessionmaker(bind=engine)
 Base    = declarative_base()
 
 
-class User(Base):
-    __tablename__ = 'users'
-    id = Column(Integer, primary_key=True)
-    email = Column(String(254), unique=True, nullable=False)
-    full_name = Column(String(120), nullable=False)
-    password_hash = Column(String(200), nullable=False)
-    created_at = Column(DateTime, default=func.now())
-
-
-class AuthSession(Base):
-    __tablename__ = 'auth_sessions'
-    token_hash = Column(String(64), primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    expires_at = Column(DateTime, nullable=False)
-
-
-class LegacyStaffMembership(Base):
-    """Preserve revocations from deployments that previously issued invitations."""
-    __tablename__ = 'staff_memberships'
-    user_id = Column(Integer, ForeignKey('users.id'), primary_key=True)
-    bank = Column(String(80), nullable=False)
-    slot = Column(Integer, nullable=True)
-
-
-class StaffLookup(Base):
-    __tablename__ = 'staff_lookups'
-    id = Column(Integer, primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
-    bank = Column(String(80), nullable=False)
-    applicant_id = Column(Integer)
-    created_at = Column(DateTime, nullable=False, server_default=func.now())
-
-
-class PredictionOwner(Base):
-    """Account ownership without changing or assigning legacy applicant records."""
-    __tablename__ = 'prediction_owners'
-    prediction_id = Column(Integer, ForeignKey('predictions.id'), primary_key=True)
-    user_id = Column(Integer, ForeignKey('users.id'), nullable=False, index=True)
-
-
 # Session start and end points
 def get_session():
     """Get a new database session."""
@@ -89,10 +49,12 @@ class Applicant(Base):
     One row per unique person identified by CNIC.
     Tracks full history across multiple visits.
     """
-    __tablename__ = 'applicants'
+    __tablename__ = 'workspace_applicants'
+    __table_args__ = (UniqueConstraint('workspace_key', 'cnic'),)
+    workspace_key = Column(String(64), nullable=False, index=True)
 
     id                 = Column(Integer, primary_key=True, autoincrement=True)
-    cnic               = Column(String(15), unique=True, nullable=False)
+    cnic               = Column(String(15), nullable=False)
     first_seen         = Column(DateTime, default=func.now())
     last_seen          = Column(DateTime, default=func.now())
 
@@ -120,11 +82,11 @@ class Prediction(Base):
     Main predictions table.
     One row per API call — stores model outputs.
     """
-    __tablename__ = 'predictions'
+    __tablename__ = 'workspace_predictions'
 
     id                      = Column(Integer, primary_key=True, autoincrement=True)
     timestamp               = Column(DateTime, default=func.now())
-    applicant_id            = Column(Integer, ForeignKey('applicants.id'), nullable=False)
+    applicant_id            = Column(Integer, ForeignKey('workspace_applicants.id'), nullable=False)
 
     # Classification
     decision                = Column(String(10))    # APPROVED / REJECTED
@@ -146,7 +108,6 @@ class Prediction(Base):
                                 cascade='all, delete-orphan')
     explanations = relationship('Explanation', back_populates='prediction',
                                 cascade='all, delete-orphan')
-    ownership = relationship('PredictionOwner', cascade='all, delete-orphan', uselist=False)
 
     def __repr__(self):
         return (f"<Prediction(id={self.id}, "
@@ -158,10 +119,10 @@ class Input(Base):
     Raw input features table.
     One row per prediction — stores what the user submitted.
     """
-    __tablename__ = 'inputs'
+    __tablename__ = 'workspace_inputs'
 
     id                        = Column(Integer, primary_key=True, autoincrement=True)
-    prediction_id             = Column(Integer, ForeignKey('predictions.id'))
+    prediction_id             = Column(Integer, ForeignKey('workspace_predictions.id'))
     timestamp                 = Column(DateTime, default=func.now())
 
     # Raw input features
@@ -175,6 +136,7 @@ class Input(Base):
     person_emp_length         = Column(Float)
     person_home_ownership     = Column(String(20))
     cb_person_default_on_file = Column(String(5))
+    cb_person_cred_hist_length = Column(Float)
 
     # Relationship
     prediction = relationship('Prediction', back_populates='inputs')
@@ -188,10 +150,10 @@ class Explanation(Base):
     SHAP explanations table.
     Multiple rows per prediction — one row per SHAP feature.
     """
-    __tablename__ = 'explanations'
+    __tablename__ = 'workspace_explanations'
 
     id            = Column(Integer, primary_key=True, autoincrement=True)
-    prediction_id = Column(Integer, ForeignKey('predictions.id'))
+    prediction_id = Column(Integer, ForeignKey('workspace_predictions.id'))
     timestamp     = Column(DateTime, default=func.now())
 
     # Which model this explanation belongs to
@@ -240,7 +202,7 @@ def create_tables():
 
 
 # CRUD — SAVE FUNCTIONS
-def get_or_create_applicant(session, cnic, prediction_data, input_data, commit=True):
+def get_or_create_applicant(session, cnic, prediction_data, input_data, workspace_key, commit=True):
     """
     Get existing applicant by CNIC or create new one.
     Updates visit stats on every call.
@@ -254,7 +216,7 @@ def get_or_create_applicant(session, cnic, prediction_data, input_data, commit=T
     Returns:
         Applicant: saved or updated applicant object
     """
-    applicant = session.query(Applicant).filter(Applicant.cnic == cnic).first()
+    applicant = session.query(Applicant).filter_by(cnic=cnic, workspace_key=workspace_key).first()
 
     decision  = prediction_data['classification']['decision']
     loan_amnt = input_data.get('loan_amnt')
@@ -264,6 +226,7 @@ def get_or_create_applicant(session, cnic, prediction_data, input_data, commit=T
     if applicant is None:
         applicant = Applicant(
             cnic               = cnic,
+            workspace_key      = workspace_key,
             total_visits       = 1,
             total_approved     = 1 if decision == 'APPROVED' else 0,
             total_rejected     = 1 if decision == 'REJECTED' else 0,
@@ -286,7 +249,7 @@ def get_or_create_applicant(session, cnic, prediction_data, input_data, commit=T
     return applicant
 
 
-def save_prediction(session, prediction_data, applicant_id, user_id=None, commit=True):
+def save_prediction(session, prediction_data, applicant_id, commit=True):
     cls = prediction_data['classification']
     reg = prediction_data.get('regression') or {}
     clu = prediction_data['clustering']
@@ -304,8 +267,6 @@ def save_prediction(session, prediction_data, applicant_id, user_id=None, commit
     )
 
     session.add(prediction)
-    if user_id is not None:
-        prediction.ownership = PredictionOwner(user_id=user_id)
     session.commit() if commit else session.flush()
     session.refresh(prediction)
     return prediction
@@ -332,7 +293,8 @@ def save_input(session, prediction_id, input_data, commit=True):
         person_age                = input_data.get('person_age'),
         person_emp_length         = input_data.get('person_emp_length'),
         person_home_ownership     = input_data.get('person_home_ownership'),
-        cb_person_default_on_file = input_data.get('cb_person_default_on_file')
+        cb_person_default_on_file = input_data.get('cb_person_default_on_file'),
+        cb_person_cred_hist_length = input_data.get('cb_person_cred_hist_length')
     )
 
     session.add(input_record)
@@ -370,15 +332,13 @@ def save_explanation(session, prediction_id, explanations, commit=True):
 
 
 # CRUD — QUERY FUNCTIONS
-def get_prediction_stats(session, user_id=None):
+def get_prediction_stats(session, workspace_key):
     """
     Get summary statistics of all predictions.
     Returns:
         dict: total, approved, rejected, averages
     """
-    query = session.query(Prediction)
-    if user_id is not None:
-        query = query.join(PredictionOwner).filter(PredictionOwner.user_id == user_id)
+    query = session.query(Prediction).join(Applicant).filter(Applicant.workspace_key == workspace_key)
     total    = query.count()
     approved = query.filter(
         Prediction.decision == 'APPROVED').count()
@@ -395,77 +355,23 @@ def get_prediction_stats(session, user_id=None):
         'avg_interest_rate'      : round(float(avg_rate or 0), 4)
     }
 
-def delete_applicant_by_cnic(session, cnic, user_id=None):
-    """
-    Delete applicant and ALL related records by CNIC.
-    Cascade deletes:
-        applicant → predictions → inputs + explanations
-    Args:
-        session: SQLAlchemy session
-        cnic   : applicant CNIC string
-    Returns:
-        bool: True if deleted, False if not found
-    """
-    applicant = get_applicant_by_cnic(session, cnic)
-    if user_id is not None:
-        applicant, owned = get_applicant_history(session, cnic, user_id)
-        if not applicant:
-            return False
-        for prediction in owned:
-            session.delete(prediction)
-        session.flush()
-        remaining = session.query(Prediction).filter_by(applicant_id=applicant.id).order_by(
-            Prediction.timestamp.desc(), Prediction.id.desc()).all()
-        if not remaining:
-            session.delete(applicant)
-        else:
-            latest = remaining[0]
-            applicant.total_visits = len(remaining)
-            applicant.total_approved = sum(p.decision == 'APPROVED' for p in remaining)
-            applicant.total_rejected = sum(p.decision == 'REJECTED' for p in remaining)
-            applicant.first_seen = remaining[-1].timestamp
-            applicant.last_seen = latest.timestamp
-            applicant.last_decision = latest.decision
-            applicant.last_loan_amnt = latest.inputs[0].loan_amnt if latest.inputs else None
-            applicant.last_interest_rate = latest.interest_rate
-            if latest.interest_rate is None and latest.inputs:
-                applicant.last_interest_rate = latest.inputs[0].loan_int_rate
-        session.commit()
-        return True
-    if applicant:
-        session.delete(applicant)
-        session.commit()
-        return True
-    return False
+def get_applicant_by_cnic(session, cnic, workspace_key):
+    """Find an applicant only within the current anonymous workspace."""
+    return session.query(Applicant).filter_by(cnic=cnic, workspace_key=workspace_key).first()
 
-def get_applicant_by_cnic(session, cnic):
-    """Get single applicant by CNIC."""
-    return session.query(Applicant).filter(Applicant.cnic == cnic).first()
 
-def get_applicant_history(session, cnic, user_id=None, *, shared=False):
-    """
-    Get full prediction history for an applicant.
-    Returns:
-        tuple: (applicant, list of predictions)
-    """
-    applicant = get_applicant_by_cnic(session, cnic)
+def get_applicant_history(session, cnic, workspace_key):
+    applicant = get_applicant_by_cnic(session, cnic, workspace_key)
     if not applicant:
         return None, []
-
-    query = session.query(Prediction).filter(Prediction.applicant_id == applicant.id)
-    if shared:
-        query = query.join(PredictionOwner)
-    elif user_id is not None:
-        query = query.join(PredictionOwner).filter(PredictionOwner.user_id == user_id)
-    predictions = query.order_by(desc(Prediction.timestamp), desc(Prediction.id)).all()
-    if (user_id is not None or shared) and not predictions:
-        return None, []
+    predictions = session.query(Prediction).filter_by(applicant_id=applicant.id).order_by(
+        desc(Prediction.timestamp), desc(Prediction.id)).all()
     return applicant, predictions
 
 
 # Final pipeline function
 def save_full_prediction(session, cnic, prediction_data,
-                          input_data, explanations, user_id=None):
+                          input_data, explanations, workspace_key):
     """
     Save complete prediction in a single function call.
     Handles applicant + prediction + input + explanations.
@@ -479,8 +385,8 @@ def save_full_prediction(session, cnic, prediction_data,
         dict: applicant, prediction, input, explanations
     """
     try:
-        applicant = get_or_create_applicant(session, cnic, prediction_data, input_data, commit=False)
-        prediction = save_prediction(session, prediction_data, applicant.id, user_id=user_id, commit=False)
+        applicant = get_or_create_applicant(session, cnic, prediction_data, input_data, workspace_key, commit=False)
+        prediction = save_prediction(session, prediction_data, applicant.id, commit=False)
         if not prediction_data.get('regression'):
             prediction.interest_rate = input_data.get('loan_int_rate')
         input_record = save_input(session, prediction.id, input_data, commit=False)
@@ -506,7 +412,7 @@ if __name__ == "__main__" and "__file__" in globals():
 
     try:
         create_tables()
-        stats = get_prediction_stats(session)
+        stats = get_prediction_stats(session, "local-connection-check")
         print(f"\n Database connection successful")
         print(f"   Total predictions : {stats['total']}")
         print(f"   Approved          : {stats['approved']}")

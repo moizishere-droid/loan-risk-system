@@ -2,25 +2,17 @@
 
 **Project** Loan Risk Assessment System · **Author** Abdul Moiz
 
-## 1. Objective and structure
-
-Give users one browser interface for assessing loans and revisiting their own records. Streamlit renders native forms and uses the Python HTTP client to call FastAPI. Styling is defined in `frontend/ui/styles.css`. The application provides a public landing page, registration and login, light/dark appearance and a private workspace.
-
-## 2. Workspace sections
+The landing page opens directly. The header provides Home, Workspace and light/dark appearance. The workspace preserves four sidebar sections without account details.
 
 | Section | User action | Displayed result |
 | --- | --- | --- |
-| New Applicant | Enter profile and assigned grade with no rate | Estimated rate, default score, decision, segment, and explanations |
-| Existing Loan | Enter profile, assigned grade and rate | Assigned rate, default score, decision, segment, and classification explanations |
-| Applicant Profile | Look up canonical CNIC | Account-owned counts and latest assessment |
-| Delete Applicant | Review owned records and type DELETE | Confirmation of account-scoped deletion |
+| New Applicant | Enter a fictional profile and assigned grade | Estimated rate, default score, decision, segment and SHAP |
+| Existing Loan | Enter a fictional profile, grade and rate | Assigned rate, score, decision, segment and SHAP |
+| Applicant Profile | Find applicant by CNIC | Current-workspace visit summary, inputs and explanation tables |
+| Bank Assessment History | Find assessments by CNIC | Current-workspace summaries with time, decision, probability and rate |
 
-## 3. Request and display behavior
+The approved tables follow the same light/dark palette as the interface, with signed contributions and direction labels. Download CSV remains available; table search is removed. Both lookup forms display a spinner with searching/fetching text. The responsive layout adapts to desktop and mobile.
 
-The UI calculates loan/income from the supplied amount and income and explains the grade prerequisite. The API independently checks the submission and derives its ratio. The Streamlit client attaches the session bearer token and clears the account state when authorization expires. The page displays the demo threshold and labels the rate as estimated or assigned. Segment membership and signed SHAP impacts are shown separately from the default score. The UI treats SHAP as model contributions.
+The Streamlit server automatically generates a fresh random workspace key for data requests. No account form, name, email, password or logout exists. Refresh starts Home and a fresh workspace; previously stored records remain in the database but are inaccessible from other workspaces. The public UI is for fictional demo inputs only.
 
-## 4. Verification and source
-
-Streamlit AppTest checks landing and workspace behavior. The integration check starts Streamlit and FastAPI and verifies both real inference paths with disposable persistence. Optional scripts support responsive browser inspection. The recorded checks do not include a new full browser viewport sweep.
-
-[Frontend entry point](../frontend/app.py), [API client](../frontend/backend_client.py), [stylesheet](../frontend/ui/styles.css), and [UI tests](../checks/test_frontend.py).
+[Frontend](../frontend/app.py) · [Tables](../frontend/tables.py) · [Stylesheet](../frontend/ui/styles.css) · [UI tests](../checks/test_frontend.py).
