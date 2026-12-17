@@ -15,7 +15,9 @@ def read_manifest():
     return json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
 
 
-FILES=[(p,p) for p,metadata in read_manifest()['files'].items() if metadata['source']=='hub']
+MONITORING_DATA = {'data/splits/X_train_cls.csv', 'data/splits/X_test_cls.csv'}
+FILES=[(p,p) for p,metadata in read_manifest()['files'].items()
+       if metadata['source']=='hub' or p in MONITORING_DATA]
 
 
 def digest(path):
@@ -27,7 +29,7 @@ def download_all():
     manifest=read_manifest()
     print('Model release:',manifest.get('revision') or 'local-unpublished',flush=True)
     for name,metadata in manifest['files'].items():
-        if metadata['source']=='training':
+        if metadata['source']=='training' and name not in MONITORING_DATA:
             continue
         destination=BASE_DIR/name
         if destination.is_file():

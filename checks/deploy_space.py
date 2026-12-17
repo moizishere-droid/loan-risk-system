@@ -19,6 +19,8 @@ PATTERNS=['Dockerfile','README.md','.dockerignore','.gitattributes','requirement
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--upload',action='store_true')
+    parser.add_argument('--keep-space-secrets', action='store_true',
+                        help='Upload code using HF_TOKEN; leave existing Space secrets untouched.')
     args=parser.parse_args()
     manifest=json.loads((ROOT/'models/artifact_manifest.json').read_text(encoding='utf-8'))
     if not manifest.get('revision'):
@@ -30,15 +32,20 @@ def main():
     load_dotenv(ROOT/'.env')
     token=os.getenv('HF_TOKEN') or None
     database_url=os.getenv('DATABASE_URL','')
-    if not database_url.startswith(('postgresql://','postgresql+psycopg2://')):
+    if not args.keep_space_secrets and not database_url.startswith(('postgresql://','postgresql+psycopg2://')):
         raise SystemExit('Set the PostgreSQL DATABASE_URL in .env before deployment.')
+    if args.keep_space_secrets and not token:
+        raise SystemExit('HF_TOKEN is required when uploading from CI.')
     api=HfApi(token=token)
     api.whoami()
     if api.space_info(SPACE_ID).sdk!='docker':
         raise SystemExit('The target Space must use the Docker SDK.')
-    api.add_space_secret(SPACE_ID,key='DATABASE_URL',value=database_url)
-    if token:
-        api.add_space_secret(SPACE_ID,key='HF_TOKEN',value=token)
+    if not args.keep_space_secrets:
+        api.add_space_secret(SPACE_ID,key='DATABASE_URL',value=database_url)
+        if token:
+            api.add_space_secret(SPACE_ID,key='HF_TOKEN',value=token)
+    else:
+        print('Keeping existing Space secrets; uploading application code only.')
     result=api.upload_folder(repo_id=SPACE_ID,repo_type='space',folder_path=str(ROOT),
         allow_patterns=PATTERNS,
         delete_patterns=['requirements.api.txt','requirements.frontend.txt',

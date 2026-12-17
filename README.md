@@ -64,7 +64,13 @@ flowchart TD
     API --> DB[(PostgreSQL · isolated demo assessments)]
 ```
 
-The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQL remains external. No account, password or login session is required. Each Streamlit session generates a random workspace partition key, and the database stores its digest with the applicant. The current app creates new workspace tables without dropping previous tables. The model-metadata table exists, but automatic model registration and monitoring are not implemented.
+The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQL remains external. No account, password or login session is required. Each Streamlit session generates a random workspace partition key, and the database stores its digest with the applicant. The current app creates new workspace tables without dropping previous tables. The model-metadata table exists, but automatic model registration and retraining are not implemented.
+
+## Model monitoring and CI/CD
+
+The new Model Monitoring workspace section uses Evidently to compare a bounded, deterministic sample of the verified training split against the latest completed assessment for each distinct applicant in the current anonymous workspace. At least 30 complete profiles are required. Held-out and clearly labeled simulated-shift demos are available immediately. Drift uses normalized Wasserstein and Jensen–Shannon distances at a 0.10 threshold; the dashboard reports aggregate distributions, feature signals, CSV/JSON exports, and current-session report history. No real outcome labels are available, so these are input drift checks, not performance monitoring.
+
+GitHub Actions verifies dependencies, tests, notebook exports, pinned models, the real Evidently detector, the running app with a disposable SQLite database, and a Docker build. Deployment to the existing Hugging Face Space is opt-in after those checks pass; it preserves existing Space secrets. See [MLOps setup](docs/MLOPS_SETUP.md) before enabling deployment.
 
 ## My workflow
 
@@ -103,7 +109,7 @@ For Docker, start Docker Desktop and run `docker compose up --build`. Open port 
 
 I host the application in one Hugging Face Docker Space. Streamlit is exposed on port 7860, and FastAPI runs privately inside the same container. PostgreSQL is hosted separately, while the model files and reproducibility data are stored in the model repository.
 
-The deployment uses `models/artifact_manifest.json` to pin model downloads to a specific Hub commit and verify SHA-256 hashes. The small fitted notebook transformers ship with the application code. Training-only data is available for reproduction but is not downloaded during app startup.
+The deployment uses `models/artifact_manifest.json` to pin model downloads to a specific Hub commit and verify SHA-256 hashes. The small fitted notebook transformers ship with the application code. The two small, pinned raw classification splits used for monitoring are downloaded at startup; other training-only data remains optional.
 
 The repository includes separate helpers for model uploads, Space deployment and live startup verification. Their commands and required environment settings are documented in the [deployment guide](docs/PUBLISH_COMMANDS.md). Credentials belong in local environment settings or Space Secrets, never in the source repository.
 
@@ -115,7 +121,7 @@ To retrain the project, stop any running copy of the application and run `python
 
 ## API
 
-Public readiness endpoints: `GET /` and `/health`. The private API accepts an automatically generated `X-Workspace-Key` for `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; and `POST /assessment-history`. This key does not represent an account. No login or registration routes exist.
+Public readiness endpoints: `GET /` and `/health`. The private API accepts an automatically generated `X-Workspace-Key` for `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; `POST /assessment-history`, and `POST /monitoring/drift?source=workspace`. This key does not represent an account. No login or registration routes exist.
 
 ## Data, code and references
 

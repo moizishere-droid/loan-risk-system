@@ -10,7 +10,7 @@ Verify notebook-to-source agreement, data and model integrity, and actual applic
 
 | Layer | What is checked | Recorded outcome |
 | --- | --- | --- |
-| Unit and UI tests | Account-free navigation, session isolation, no account tables/routes, rollback, read-only lookups, validation, theme tables/CSV and supervisor behavior | 26 passing tests |
+| Unit and UI tests | Account-free navigation, session isolation, no account tables/routes, rollback, read-only lookups, validation, theme tables/CSV and supervisor behavior | 32 passing tests, one real Evidently integration test skipped locally (mandatory in CI) |
 | Notebook/source check | Notebook exports match the corresponding reusable Python definitions | 16 matches |
 | Release evaluation | Group isolation, target exclusion/alignment, training-statistics refits, feature reconstruction, full supervised ONNX parity and metrics | Assertions pass and metrics recorded |
 | Integration | API readiness, Streamlit health, direct workspace, both ONNX/SHAP workflows, persistence, lookup isolation and blocked deletion | All smoke checks pass |

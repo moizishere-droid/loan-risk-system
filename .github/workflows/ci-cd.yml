@@ -1,0 +1,63 @@
+name: Loan Risk CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: loan-risk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONUNBUFFERED: "1"
+      REQUIRE_EVIDENTLY: "1"
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime and test client
+        run: python -m pip install -r requirements.txt httpx==0.25.2
+      - name: Verify dependency compatibility
+        run: python -m pip check
+      - name: Verify unit tests and real Evidently drift detection
+        run: python -m unittest discover -s checks -p "test_*.py"
+      - name: Validate notebook source exports
+        run: python checks/check_notebook_sources.py
+      - name: Download pinned models and monitoring inputs
+        run: python download_models.py
+      - name: Verify running app with disposable database
+        run: python checks/smoke_single_space.py
+      - name: Verify Docker build
+        run: docker build -t loan-risk-ci:${{ github.sha }} .
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.ENABLE_HF_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: huggingface-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install deployment helper dependencies
+        run: python -m pip install huggingface-hub==1.7.1 python-dotenv==1.0.0
+      - name: Upload verified source without changing database secrets
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: python checks/deploy_space.py --upload --keep-space-secrets

@@ -5,9 +5,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && useradd --create-home --uid 1000 appuser
 
 WORKDIR /app
+ENV DO_NOT_TRACK=1
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
-RUN python -c "import streamlit, numpy, shap, onnxruntime"
+RUN python -c "import streamlit, numpy, shap, onnxruntime, evidently"
 
 COPY --chown=appuser:appuser api/ ./api/
 COPY --chown=appuser:appuser database/ ./database/

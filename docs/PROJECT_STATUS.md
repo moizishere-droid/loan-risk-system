@@ -21,6 +21,7 @@ See the [project guide](PROJECT_GUIDE.md) for the current application and model 
 - Added stricter input validation, automatic ratio calculation, current branding and release integrity checks.
 - Added explicit user-operated model/data and Space publishing helpers. No remote publication was performed.
 - Replaced stale phase reports and selected metadata. Notebook/source consistency is checked automatically.
+- Added on-demand Evidently input monitoring and opt-in GitHub Actions CI/CD. The real Evidently integration test is required in CI; the local dependency download was unavailable. See [MLOps setup](MLOPS_SETUP.md).
 
 ## Interpretation and limits
 

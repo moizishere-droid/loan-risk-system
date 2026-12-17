@@ -1,5 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Header
 import hashlib
+from threading import BoundedSemaphore
+from typing import Literal
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
@@ -80,6 +82,26 @@ def stats(db: Session = Depends(get_db), scope: str = Depends(workspace_scope)):
     Returns total, approved, rejected counts and averages.
     """
     return get_prediction_stats(db, scope)
+
+
+# Bound manual analyses so a public demo cannot run multiple heavy drift reports concurrently.
+_drift_slot = BoundedSemaphore(1)
+
+
+@router.post('/monitoring/drift', tags=['Monitoring'])
+def monitoring_drift(source: Literal['workspace', 'holdout', 'simulated'] = 'workspace',
+                     db: Session = Depends(get_db), scope: str = Depends(workspace_scope)):
+    if not _drift_slot.acquire(blocking=False):
+        raise HTTPException(429, 'Another drift analysis is running. Please retry shortly.')
+    try:
+        from api.monitoring import run_drift
+        return run_drift(db, scope, source)
+    except ImportError:
+        raise HTTPException(503, 'Evidently is not installed. Install the project requirements.')
+    except (OSError, ValueError, KeyError, RuntimeError):
+        raise HTTPException(503, 'Drift analysis is unavailable. Check the selected data and monitoring dependencies.')
+    finally:
+        _drift_slot.release()
 
 
 class StaffHistoryRequest(CnicInput):

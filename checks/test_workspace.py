@@ -78,6 +78,24 @@ class WorkspaceTests(unittest.TestCase):
             ('POST', '/predict/new', PAYLOAD)]:
             self.assertEqual(self.client.request(method, path, json=body).status_code, 422)
 
+    def test_monitoring_scope_and_latest_per_applicant(self):
+        one, two = self.scope(), self.scope()
+        self.client.post('/predict/new', headers=one, json=PAYLOAD)
+        self.client.post('/predict/new', headers=one, json={**PAYLOAD, 'person_income': 60000})
+        self.client.post('/predict/new', headers=two, json=PAYLOAD)
+        resp = self.client.post('/monitoring/drift', headers=one)
+        self.assertEqual(resp.status_code, 200, resp.text)
+        self.assertEqual(resp.json()['current_rows'], 1)
+        empty = self.client.post('/monitoring/drift', headers=self.scope())
+        self.assertEqual(empty.json()['current_rows'], 0)
+        self.assertEqual(self.client.post('/monitoring/drift').status_code, 422)
+        from api.monitoring import workspace_inputs
+        with self.sessions() as session:
+            frame = workspace_inputs(session, hashlib.sha256(one['X-Workspace-Key'].encode()).hexdigest())
+        self.assertEqual(len(frame), 1)
+        self.assertEqual(frame.iloc[0]['person_income'], 60000)
+        self.assertNotIn('cnic', frame.columns)
+
     def test_workflows_read_only_history_and_isolation(self):
         one, two = self.scope(), self.scope()
         path = '/applicant/' + PAYLOAD['cnic']

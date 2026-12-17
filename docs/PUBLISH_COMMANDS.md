@@ -4,6 +4,8 @@ The project was updated in `C:\Users\DELL\Desktop\loan-risk-system`. These comma
 
 ## Application-only update (current UI release)
 
+For Model Monitoring dependencies and automatic GitHub deployment, follow the [MLOps setup](MLOPS_SETUP.md).
+
 The trained artifacts and manifest are unchanged. Do not run a database reset, retrain or republish models for this update. Existing database records remain untouched.
 
 ```powershell
@@ -37,7 +39,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py checks/smoke_single_space.py
 ```
 
-Expected: 26 unit/UI checks pass; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to Neon.
+Expected: 33 tests including the real Evidently check after dependencies are installed; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to Neon.
 
 Your existing `.env` is private and was preserved. It needs `HF_TOKEN` with write access to your model repository and Space, and your PostgreSQL `DATABASE_URL`. Review/edit it locally if necessary:
 

@@ -1,5 +1,6 @@
 """Account-free landing and isolated demonstration workspaces."""
 import html
+import json
 import os
 import re
 import secrets
@@ -9,7 +10,7 @@ from urllib.parse import quote
 
 import requests
 import streamlit as st
-from frontend.tables import render_factors, render_history, render_saved_inputs
+from frontend.tables import render_factors, render_history, render_saved_inputs, render_table
 
 API_URL = os.getenv('API_URL', 'http://127.0.0.1:8000').rstrip('/')
 st.set_page_config(page_title='Loan Risk Assessment', page_icon='🏦', layout='wide')
@@ -287,13 +288,82 @@ def bank_assessments():
             st.info('No assessments found for this CNIC in your current workspace.')
 
 
+def model_monitoring():
+    heading('Assessment workspace', 'Model monitoring',
+            'Compare input distributions against the verified training data.')
+    sources = {'Current workspace': 'workspace', 'Held-out test data (demo)': 'holdout',
+               'Simulated shift (demo)': 'simulated'}
+    with st.container(border=True):
+        selection = st.selectbox('Data to compare', list(sources), key='monitoring_source')
+        source = sources[selection]
+        if source == 'workspace':
+            st.caption('Latest assessment per distinct fictional applicant in this session only. '
+                       'At least 30 complete profiles are needed; up to 1,000 are compared.')
+        elif source == 'holdout':
+            st.caption('Demonstration using the pinned held-out public dataset. Not live monitoring results.')
+        else:
+            st.caption('Demonstration with deliberately shifted fictional features. Not live monitoring results.')
+        if st.button('Run drift analysis', type='primary', key='run_drift'):
+            with st.spinner('Comparing feature distributions with Evidently…'):
+                result = api_request('POST', '/monitoring/drift', params={'source': source}, timeout=90)
+            if result:
+                st.session_state.monitoring_report = result
+                if result['status'] == 'ready' and source == 'workspace':
+                    history = st.session_state.setdefault('monitoring_history', [])
+                    history.append((result['generated_at'], result['current_rows'], result['drifted_features']))
+                    st.session_state.monitoring_history = history[-20:]
+            else:
+                st.session_state.pop('monitoring_report', None)
+    report = st.session_state.get('monitoring_report')
+    if not report or report['source'] != source:
+        st.info('Select a data source and run drift analysis to display the report.')
+        return
+    if report['status'] == 'insufficient_data':
+        st.info(f"Not enough data: {report['current_rows']} complete profiles available; "
+                f"at least {report['minimum_rows']} are required. Try the demonstration to explore the dashboard.")
+        return
+    cols = st.columns(3)
+    cols[0].metric('Dataset drift', 'Detected' if report['dataset_drift'] else 'Not detected')
+    cols[1].metric('Features monitored', report['features_monitored'])
+    cols[2].metric('Features with drift', report['drifted_features'])
+    st.caption(f"Reference: {report['reference_rows']:,} training rows • Comparison: "
+               f"{report['current_rows']:,} rows • Report generated: {report['generated_at']}")
+    st.caption('Dataset drift is flagged when at least half the monitored features drift. '
+               'These are input-distribution signals, not evidence of accuracy loss or model failure.')
+    rows = [(f['label'], f"{f['score']:.4f}", f"{f['threshold']:.2f}",
+             'Drift detected' if f['drift'] else 'No drift', f['method']) for f in report['factors']]
+    render_table('Data drift analysis', ['Feature', 'Drift score', 'Threshold', 'Status', 'Distance method'],
+                 rows, key=f'drift-{source}', kind='history')
+    st.markdown('#### Feature distribution')
+    selected = st.selectbox('Compare feature', [f['label'] for f in report['factors']], key='drift_feature')
+    feature = next(f for f in report['factors'] if f['label'] == selected)
+    st.markdown('<div class="drift-legend"><span class="drift-ref-key"></span> Training reference '
+                '<span class="drift-current-key"></span> Comparison data</div>', unsafe_allow_html=True)
+    bars = []
+    for row in feature['distribution']:
+        label = html.escape(str(row['label']))
+        a, b = (max(0, min(100, float(row[k]))) for k in ('reference_pct', 'current_pct'))
+        bars.append(f'<div class="drift-row"><div class="drift-bin">{label}</div>'
+                    f'<div class="drift-pair"><div><div class="drift-track"><div class="drift-ref" style="width:{a:.2f}%"></div></div><small>{a:.1f}%</small></div>'
+                    f'<div><div class="drift-track"><div class="drift-current" style="width:{b:.2f}%"></div></div><small>{b:.1f}%</small></div></div></div>')
+    st.markdown('<div class="drift-chart">' + ''.join(bars) + '</div>', unsafe_allow_html=True)
+    if source == 'workspace' and st.session_state.get('monitoring_history'):
+        render_table('Workspace monitoring history (this session)',
+                     ['Generated at', 'Profiles', 'Drifting features'],
+                     list(reversed(st.session_state.monitoring_history)), key='drift-history', kind='history')
+    st.download_button('Download full report (JSON)', json.dumps(report, indent=2),
+                       file_name=f'drift-{source}.json', mime='application/json')
+    st.caption('Input monitoring does not require retraining. Model performance monitoring requires actual loan outcome labels.')
+
+
 def workspace():
     with st.sidebar:
         st.markdown('<div class="eyebrow">Your workspace</div>', unsafe_allow_html=True)
         st.markdown('<div class="sidebar-heading">Loan management</div>', unsafe_allow_html=True)
         section = st.session_state.setdefault('workflow', 'New Applicant')
         for label, key in [('New Applicant', 'nav_new'), ('Existing Loan', 'nav_existing'),
-                           ('Applicant Profile', 'nav_profile'), ('Bank Assessment History', 'nav_bank')]:
+                           ('Applicant Profile', 'nav_profile'), ('Bank Assessment History', 'nav_bank'),
+                           ('Model Monitoring', 'nav_monitoring')]:
             st.button(label, key=key, use_container_width=True,
                       type='primary' if section == label else 'secondary',
                       on_click=select_workflow, args=(label,))
@@ -316,6 +386,8 @@ def workspace():
         assessment(section == 'Existing Loan')
     elif section == 'Bank Assessment History':
         bank_assessments()
+    elif section == 'Model Monitoring':
+        model_monitoring()
     else:
         applicant_records()
 

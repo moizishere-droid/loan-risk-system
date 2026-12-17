@@ -52,8 +52,8 @@ def main():
                 client.headers['X-Workspace-Key'] = secrets.token_urlsafe(32)
                 next(b for b in ui.button if b.label == 'Workspace').click().run(timeout=30)
                 assert not ui.exception, ui.exception
-                assert len([b for b in ui.button if b.key and b.key.startswith('nav_')]) == 4
-                print('Account-free landing and four workspace sections: PASS', flush=True)
+                assert len([b for b in ui.button if b.key and b.key.startswith('nav_')]) == 5
+                print('Account-free landing and five workspace sections: PASS', flush=True)
                 payload = dict(cnic='99999-0000000-0', loan_amnt=5000,
                                loan_grade='A', loan_intent='EDUCATION', loan_percent_income=0.08,
                                person_income=65000, person_age=35, person_emp_length=8.0,
@@ -78,6 +78,16 @@ def main():
                 assert history.status_code == 200 and len(history.json()['assessments']) == 2, history.text
                 assert requests.get(f'{base}/applicant/{payload["cnic"]}', headers={'X-Workspace-Key': secrets.token_urlsafe(32)}, timeout=10).status_code == 404
                 print('Applicant persistence and read-only bank history: PASS', flush=True)
+                response = client.post(f'{base}/monitoring/drift', params={'source': 'workspace'}, timeout=30)
+                assert response.status_code == 200 and response.json()['status'] == 'insufficient_data', response.text
+                if os.getenv('REQUIRE_EVIDENTLY') == '1':
+                    response = client.post(f'{base}/monitoring/drift', params={'source': 'simulated'}, timeout=90)
+                    assert response.status_code == 200, response.text
+                    result = response.json()
+                    assert result['status'] == 'ready' and result['drifted_features'] > 0, result
+                    print('Real Evidently simulated drift analysis: PASS', flush=True)
+                print('Workspace monitoring minimum-sample guard: PASS', flush=True)
+
             except BaseException:
                 print(log_path.read_text(encoding='utf-8', errors='replace')[-7000:])
                 raise

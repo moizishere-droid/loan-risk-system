@@ -63,6 +63,9 @@ def render_table(title, columns, rows, *, key, kind='generic', export_records=No
                 direction = str(val).lower()
                 tone = 'up' if direction.startswith('increases') else 'down' if direction.startswith('decreases') else ''
                 content = f'<span class="lr-direction {tone}">{html.escape(str(val).capitalize())}</span>'
+            elif col == 'Status' and val in ('Drift detected', 'No drift'):
+                tone = 'up' if val == 'Drift detected' else 'down'
+                content = f'<span class="lr-direction {tone}">{html.escape(str(val))}</span>'
             elif col == 'Model decision' and val:
                 decision = str(val).upper()
                 tone = 'down' if decision == 'APPROVED' else 'up' if decision == 'REJECTED' else ''

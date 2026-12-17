@@ -46,7 +46,7 @@ class FrontendTests(unittest.TestCase):
         self.assertEqual(self.ui.session_state['page'], 'Home')
         self.assertEqual(len(self.ui.button), 4)
         self.workspace()
-        self.assertEqual(len([b for b in self.ui.button if b.key and b.key.startswith('nav_')]), 4)
+        self.assertEqual(len([b for b in self.ui.button if b.key and b.key.startswith('nav_')]), 5)
         self.ui.button(key='theme_toggle').click().run()
         self.assertEqual(self.ui.session_state['appearance'], 'Dark')
         self.button('Home').click().run()
@@ -93,6 +93,31 @@ class FrontendTests(unittest.TestCase):
         next(i for i in other.text_input if i.label == 'Applicant CNIC').set_value(PAYLOAD['cnic'])
         next(b for b in other.button if b.label == 'Find applicant').click().run()
         self.assertTrue(any('No applicant found' in e.value for e in other.error))
+
+    def test_monitoring_page_and_sample_guard(self):
+        self.workspace()
+        self.button('Model Monitoring').click().run()
+        self.assertFalse(self.ui.exception)
+        self.button('Run drift analysis').click().run(timeout=20)
+        self.assertFalse(self.ui.exception)
+        self.assertTrue(any('Not enough data' in item.value for item in self.ui.info))
+
+    def test_monitoring_renders_aggregate_report(self):
+        self.workspace()
+        self.button('Model Monitoring').click().run()
+        self.ui.selectbox(key='monitoring_source').set_value('Simulated shift (demo)').run()
+        fixture = {'status': 'ready', 'source': 'simulated', 'reference_rows': 1000,
+                   'current_rows': 1000, 'features_monitored': 1, 'drifted_features': 1,
+                   'dataset_drift': True, 'generated_at': '2026-12-17T12:00:00+00:00',
+                   'factors': [{'label': 'Age', 'score': 0.5, 'threshold': 0.1, 'drift': True,
+                                'method': 'Wasserstein', 'distribution': [
+                                    {'label': 'Under 30', 'reference_pct': 70, 'current_pct': 10}]}]}
+        with patch('api.monitoring.run_drift', return_value=fixture):
+            self.button('Run drift analysis').click().run(timeout=20)
+        self.assertFalse(self.ui.exception)
+        self.assertTrue(any(m.label == 'Dataset drift' and m.value == 'Detected' for m in self.ui.metric))
+        self.assertTrue(any('lr-table history' in item.value for item in self.ui.markdown))
+        self.assertTrue(any('drift-chart' in item.value for item in self.ui.markdown))
 
     def test_csv_formula_safety(self):
         csv = csv_data(['A','B'], [['=1+1', -0.25]])
