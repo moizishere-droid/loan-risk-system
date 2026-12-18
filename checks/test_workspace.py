@@ -96,6 +96,20 @@ class WorkspaceTests(unittest.TestCase):
         self.assertEqual(frame.iloc[0]['person_income'], 60000)
         self.assertNotIn('cnic', frame.columns)
 
+    def test_calibration_scope_bins_and_read_only(self):
+        from api.calibration import summarize_calibration
+        fixture = {'status': 'ready', 'source': 'holdout',
+                   **summarize_calibration([0, 1], [.1, .9], 5)}
+        self.assertEqual(self.client.post('/monitoring/calibration').status_code, 422)
+        one = self.scope()
+        self.assertEqual(self.client.post('/monitoring/calibration?bins=4', headers=one).status_code, 422)
+        with patch('api.calibration.run_calibration', return_value=fixture) as run:
+            response = self.client.post('/monitoring/calibration?bins=5', headers=one)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), fixture)
+        run.assert_called_once_with(5)
+        self.assertEqual(self.client.get('/stats', headers=one).json()['total'], 0)
+
     def test_workflows_read_only_history_and_isolation(self):
         one, two = self.scope(), self.scope()
         path = '/applicant/' + PAYLOAD['cnic']

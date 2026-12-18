@@ -119,6 +119,27 @@ class FrontendTests(unittest.TestCase):
         self.assertTrue(any('lr-table history' in item.value for item in self.ui.markdown))
         self.assertTrue(any('drift-chart' in item.value for item in self.ui.markdown))
 
+    def test_calibration_tab_and_selected_bins(self):
+        from api.calibration import summarize_calibration
+        self.workspace()
+        self.button('Model Monitoring').click().run()
+        self.ui.radio(key='monitoring_view').set_value('Probability calibration').run()
+        self.assertFalse(self.ui.exception)
+        fixture = {'status': 'ready', 'source': 'holdout', 'generated_at': '2026-12-18T00:00:00+00:00',
+                   **summarize_calibration([0, 1], [.1, .9], 5)}
+        with patch('api.calibration.run_calibration', return_value=fixture):
+            self.button('Run calibration assessment').click().run(timeout=20)
+        self.assertFalse(self.ui.exception)
+        self.assertTrue(any(m.label == 'Brier score' and m.value == '0.0100' for m in self.ui.metric))
+        self.assertTrue(any('calibration-legend' in item.value for item in self.ui.markdown))
+        self.assertTrue(any('Calibration by probability band' in item.value for item in self.ui.markdown))
+        self.ui.selectbox(key='calibration_bins').set_value('10 equal-width bins').run()
+        self.assertFalse(self.ui.exception)
+        self.assertFalse(any(m.label == 'Brier score' for m in self.ui.metric))
+        self.ui.radio(key='monitoring_view').set_value('Data drift').run()
+        self.assertFalse(self.ui.exception)
+        self.button('Run drift analysis')
+
     def test_csv_formula_safety(self):
         csv = csv_data(['A','B'], [['=1+1', -0.25]])
         self.assertIn("'=1+1,-0.25", csv)

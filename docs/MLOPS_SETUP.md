@@ -8,7 +8,11 @@ The reference is a deterministic sample of up to 1,000 complete rows from the pi
 
 Evidently 0.4.40 supplies normalized Wasserstein (numeric) and Jensen–Shannon (categorical) statistical distances, with a consistent 0.10 cutoff. At least half of features drifting triggers the dataset-level indicator. These thresholds and the minimum sample are demonstration heuristics, not proven bank policy. Input drift does not establish bad predictions; model-performance evaluation requires actual repayment outcomes and suitable calibration. The distribution charts are aggregated; CSV/JSON contains feature-level statistics, never applicant rows. Manual run history is per browser session and bounded to 20 entries. Demo reports are cached; calculations are serialized to reduce resource spikes.
 
-No monitoring is invoked on prediction requests. Startup downloads two additional small verified raw splits (roughly 1.7 MB). Evidently is lazy-imported during analysis; it adds dependency installation size and may retain memory after the first analysis.
+No monitoring is invoked on prediction requests. Startup downloads two small verified raw splits (roughly 1.7 MB) and the pinned classification test labels (roughly 15 KB). Evidently is lazy-imported during analysis; it adds dependency installation size and may retain memory after the first analysis.
+
+### Probability calibration
+
+Choose Probability calibration under Model Monitoring, select 5, 10 or 20 equal-width probability bands and run the assessment. The application batch-scores the fixed labelled test split with the already-loaded ONNX classifier and returns aggregate Brier score, expected calibration error, reliability diagram and a downloadable table. Holdout probabilities and reports are cached and manual analyses are serialized. No database query, calibrator fitting, threshold change or model republishing is required. The scope is the recorded-rate classifier, not the new-applicant regression-classification chain. See the [calibration assessment](20_probability_calibration_report.md) for actual results and reproduction.
 
 ## Local checks (PowerShell)
 

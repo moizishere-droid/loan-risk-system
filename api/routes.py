@@ -104,6 +104,24 @@ def monitoring_drift(source: Literal['workspace', 'holdout', 'simulated'] = 'wor
         _drift_slot.release()
 
 
+@router.post('/monitoring/calibration', tags=['Monitoring'])
+def monitoring_calibration(bins: int = 5, scope: str = Depends(workspace_scope)):
+    # The fixed labelled public holdout is read-only; no database session is needed.
+    from api.calibration import BIN_OPTIONS, run_calibration
+    if bins not in BIN_OPTIONS:
+        raise HTTPException(422, 'Choose 5, 10 or 20 probability bins.')
+    if not is_loaded():
+        raise HTTPException(503, 'Models are loading. Please retry shortly.')
+    if not _drift_slot.acquire(blocking=False):
+        raise HTTPException(429, 'Another monitoring analysis is running. Please retry shortly.')
+    try:
+        return run_calibration(bins)
+    except (OSError, ValueError, KeyError, RuntimeError, IndexError):
+        raise HTTPException(503, 'Calibration assessment is unavailable. Check the pinned holdout and model artifacts.')
+    finally:
+        _drift_slot.release()
+
+
 class StaffHistoryRequest(CnicInput):
     cnic: str
 

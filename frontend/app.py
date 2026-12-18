@@ -290,7 +290,16 @@ def bank_assessments():
 
 def model_monitoring():
     heading('Assessment workspace', 'Model monitoring',
-            'Compare input distributions against the verified training data.')
+            'Monitor input distributions and assess the reliability of predicted default probabilities.')
+    view = st.radio('Monitoring view', ['Data drift', 'Probability calibration'],
+                    horizontal=True, label_visibility='collapsed', key='monitoring_view')
+    if view == 'Probability calibration':
+        calibration_monitoring()
+    else:
+        drift_monitoring()
+
+
+def drift_monitoring():
     sources = {'Current workspace': 'workspace', 'Held-out test data (demo)': 'holdout',
                'Simulated shift (demo)': 'simulated'}
     with st.container(border=True):
@@ -354,6 +363,98 @@ def model_monitoring():
     st.download_button('Download full report (JSON)', json.dumps(report, indent=2),
                        file_name=f'drift-{source}.json', mime='application/json')
     st.caption('Input monitoring does not require retraining. Model performance monitoring requires actual loan outcome labels.')
+
+
+def calibration_chart(bands):
+    """Theme-aware reliability diagram, using the same values as the CSV table."""
+    import altair as alt
+
+    dark = st.session_state.get('appearance') == 'Dark'
+    paper, text, muted, line, accent = (
+        ('#1c2420', '#edf4ef', '#adbbb2', '#36483d', '#99d9c8') if dark else
+        ('#ffffff', '#202e28', '#65756c', '#dfe7e2', '#246f60'))
+    axis = alt.Axis(format='.0%', tickCount=6, labelColor=muted, titleColor=text,
+                    gridColor=line, domainColor=muted, tickColor=muted, labelFontSize=11)
+    x = alt.X('mean_prediction:Q', title='Mean predicted default probability',
+              scale=alt.Scale(domain=[0, 1]), axis=axis)
+    y = alt.Y('observed_default_rate:Q', title='Observed default rate',
+              scale=alt.Scale(domain=[0, 1]), axis=axis)
+    ideal = alt.Chart(alt.Data(values=[{'mean_prediction': 0, 'observed_default_rate': 0},
+                                       {'mean_prediction': 1, 'observed_default_rate': 1}])).mark_line(
+        color=muted, strokeDash=[6, 5], strokeWidth=1.5).encode(x=x, y=y)
+    points = [b for b in bands if b['count']]
+    series = alt.Chart(alt.Data(values=points)).encode(
+        x=x, y=y, order='lower:Q',
+        tooltip=[alt.Tooltip('count:Q', title='Records', format=',d'),
+                 alt.Tooltip('mean_prediction:Q', title='Mean prediction', format='.2%'),
+                 alt.Tooltip('observed_default_rate:Q', title='Observed default', format='.2%')])
+    chart = alt.layer(ideal, series.mark_line(color=accent, strokeWidth=2.5),
+                      series.mark_circle(color=accent, size=75, opacity=1)).properties(height=320)
+    chart = chart.configure(background=paper).configure_view(stroke=None).configure_axis(
+        labelFont='Inter, sans-serif', titleFont='Inter, sans-serif', titleFontSize=11)
+    st.markdown('<div class="calibration-legend"><span class="calibration-ideal-key"></span> Perfect calibration '
+                '<span class="calibration-model-key"></span> Model probabilities</div>', unsafe_allow_html=True)
+    st.altair_chart(chart, use_container_width=True, theme=None)
+    st.caption('Above diagonal: risk underestimated. Below diagonal: risk overestimated. '
+               'Empty probability bands have no plotted points.')
+
+
+def calibration_monitoring():
+    options = {'5 equal-width bins': 5, '10 equal-width bins': 10, '20 equal-width bins': 20}
+    st.info('Held-out classifier evaluation. The recorded-rate inputs and actual default labels '
+            'come from the fixed public test set; this is not live monitoring or an assessment of the new-applicant chain.')
+    with st.container(border=True):
+        source, grouping = st.columns([1, 1])
+        with source:
+            st.selectbox('Evaluation dataset', ['Held-out test data'], disabled=True,
+                         key='calibration_source')
+        with grouping:
+            selection = st.selectbox('Probability bins', list(options), key='calibration_bins')
+        bins = options[selection]
+        if st.button('Run calibration assessment', type='primary', key='run_calibration'):
+            with st.spinner('Evaluating model probabilities against observed outcomes.'):
+                result = api_request('POST', '/monitoring/calibration', params={'bins': bins}, timeout=90)
+            if result:
+                st.session_state.calibration_report = result
+            else:
+                st.session_state.pop('calibration_report', None)
+        st.caption('Default-risk classifier · Original probabilities · No retraining or threshold changes')
+
+    report = st.session_state.get('calibration_report')
+    if not report or report.get('bin_count') != bins:
+        st.caption('Run calibration assessment to display the report for the selected probability bands.')
+        return
+
+    metrics = st.columns(3)
+    for column, label, value, detail in zip(metrics,
+            ['Brier score', 'Expected calibration error', 'Evaluation records'],
+            [f"{report['brier_score']:.4f}", f"{report['ece'] * 100:.2f} pp", f"{report['rows']:,}"],
+            ['Lower is better', 'Weighted absolute probability gap', 'Held-out test set']):
+        with column:
+            with st.container(border=True):
+                st.metric(label, value)
+                st.caption(detail)
+    st.caption(f"{bins} equal-width bins · Report generated: {report['generated_at']} · pp = percentage points")
+
+    with st.container(border=True):
+        st.markdown('#### Reliability diagram')
+        st.caption('Compare predicted default probability with the observed default rate.')
+        calibration_chart(report['bands'])
+
+    def rate(value):
+        return '—' if value is None else f'{value:.2%}'
+
+    rows = [(f"{b['lower']:.0%}–{'<' if b['upper'] < 1 else ''}{b['upper']:.0%}",
+             f"{b['count']:,}", rate(b['mean_prediction']), rate(b['observed_default_rate']),
+             '—' if b['gap'] is None else f"{100 * b['gap']:+.2f}") for b in report['bands']]
+    render_table('Calibration by probability band',
+                 ['Probability band', 'Records', 'Mean prediction', 'Observed default', 'Gap (pp)'],
+                 rows, key=f'calibration-{bins}', kind='history', export_records=report['bands'])
+    st.caption('CSV exports raw fractions (0–1), counts and default counts for reproducibility. '
+               'Gap = observed minus predicted probability. ECE depends on the bin selection.')
+    st.info('Calibration measures probability reliability, not classification accuracy or fairness. '
+            'Small or empty bins need careful interpretation. This previously explored public test set '
+            'is not independent external validation; future observed loan outcomes are required for live performance monitoring.')
 
 
 def workspace():

@@ -88,6 +88,21 @@ def main():
                     print('Real Evidently simulated drift analysis: PASS', flush=True)
                 print('Workspace monitoring minimum-sample guard: PASS', flush=True)
 
+                response = client.post(f'{base}/monitoring/calibration', params={'bins': 5}, timeout=60)
+                assert response.status_code == 200, response.text
+                report = response.json()
+                assert report['status'] == 'ready' and report['rows'] == 4865, report
+                assert sum(b['count'] for b in report['bands']) == report['rows']
+                assert 0 <= report['brier_score'] <= 1 and 0 <= report['ece'] <= 1, report
+                weighted = sum(b['count'] * abs(b['gap']) for b in report['bands'] if b['count']) / report['rows']
+                assert abs(weighted - report['ece']) < 1e-12, report
+                next(b for b in ui.button if b.label == 'Model Monitoring').click().run(timeout=30)
+                ui.radio(key='monitoring_view').set_value('Probability calibration').run(timeout=30)
+                next(b for b in ui.button if b.label == 'Run calibration assessment').click().run(timeout=90)
+                assert not ui.exception, ui.exception
+                assert any(m.label == 'Brier score' for m in ui.metric)
+                print(f"Real ONNX probability calibration: PASS (Brier={report['brier_score']:.4f}, ECE={report['ece']:.4f})", flush=True)
+
             except BaseException:
                 print(log_path.read_text(encoding='utf-8', errors='replace')[-7000:])
                 raise

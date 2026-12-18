@@ -68,7 +68,9 @@ The Space runs Streamlit and FastAPI in one non-root Docker container. PostgreSQ
 
 ## Model monitoring and CI/CD
 
-The new Model Monitoring workspace section uses Evidently to compare a bounded, deterministic sample of the verified training split against the latest completed assessment for each distinct applicant in the current anonymous workspace. At least 30 complete profiles are required. Held-out and clearly labeled simulated-shift demos are available immediately. Drift uses normalized Wasserstein and Jensen–Shannon distances at a 0.10 threshold; the dashboard reports aggregate distributions, feature signals, CSV/JSON exports, and current-session report history. No real outcome labels are available, so these are input drift checks, not performance monitoring.
+The Model Monitoring workspace section uses Evidently to compare a bounded, deterministic sample of the verified training split against the latest completed assessment for each distinct applicant in the current anonymous workspace. At least 30 complete profiles are required. Held-out and clearly labeled simulated-shift demos are available immediately. Drift uses normalized Wasserstein and Jensen-Shannon distances at a 0.10 threshold; the dashboard reports aggregate distributions, feature signals, CSV/JSON exports, and current-session report history. No live outcome labels are available, so these are input drift checks, not live performance monitoring.
+
+The Probability Calibration tab evaluates the original deployed classifier on the complete labelled held-out split (4,865 records), using its recorded-rate inputs and fitted transformations. Brier score is **0.0553** and five-bin expected calibration error is **2.50 percentage points**. The reliability diagram exposes substantial overestimation in middle bands despite the modest aggregate error. See the [calibration assessment](docs/20_probability_calibration_report.md). The original model, threshold, and new-applicant chain are unchanged; this is not live or independent external validation.
 
 GitHub Actions verifies dependencies, tests, notebook exports, pinned models, the real Evidently detector, the running app with a disposable SQLite database, and a Docker build. Deployment to the existing Hugging Face Space is opt-in after those checks pass; it preserves existing Space secrets. See [MLOps setup](docs/MLOPS_SETUP.md) before enabling deployment.
 
@@ -121,7 +123,7 @@ To retrain the project, stop any running copy of the application and run `python
 
 ## API
 
-Public readiness endpoints: `GET /` and `/health`. The private API accepts an automatically generated `X-Workspace-Key` for `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; `POST /assessment-history`, and `POST /monitoring/drift?source=workspace`. This key does not represent an account. No login or registration routes exist.
+Public readiness endpoints: `GET /` and `/health`. The private API accepts an automatically generated `X-Workspace-Key` for `POST /predict/new`, `/predict/existing`; `GET /stats`, `/applicant/{cnic}`; `POST /assessment-history`, `POST /monitoring/drift?source=workspace`, and `POST /monitoring/calibration?bins=5`. This key does not represent an account. No login or registration routes exist.
 
 ## Data, code and references
 

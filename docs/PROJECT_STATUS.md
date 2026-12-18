@@ -22,6 +22,7 @@ See the [project guide](PROJECT_GUIDE.md) for the current application and model 
 - Added explicit user-operated model/data and Space publishing helpers. No remote publication was performed.
 - Replaced stale phase reports and selected metadata. Notebook/source consistency is checked automatically.
 - Added on-demand Evidently input monitoring and opt-in GitHub Actions CI/CD. The real Evidently integration test is required in CI; the local dependency download was unavailable. See [MLOps setup](MLOPS_SETUP.md).
+- Added an on-demand, read-only [probability calibration assessment](20_probability_calibration_report.md) using the actual pinned ONNX classifier and labelled holdout. Brier score 0.0553, five-bin ECE 2.50 pp; middle probability bands overestimate risk. Models and recommendation threshold are unchanged.
 
 ## Interpretation and limits
 

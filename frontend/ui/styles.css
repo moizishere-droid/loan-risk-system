@@ -259,3 +259,15 @@ hr { border-color: var(--lr-line); }
 .drift-track { height:10px; border-radius:6px; background:var(--lr-bg); overflow:hidden; }
 .drift-track>div { height:100%; border-radius:6px; }
 @media(max-width:600px) { .drift-row { grid-template-columns:1fr; gap:6px; } .drift-chart { padding:10px 12px; } }
+
+/* Monitoring tabs and reliability chart reuse the approved workspace palette. */
+[data-testid="stRadio"] [role="radiogroup"] { gap:24px; border-bottom:1px solid var(--lr-line); }
+[data-testid="stRadio"] [role="radiogroup"] label { padding:6px 0 11px; margin:0; border-bottom:2px solid transparent; cursor:pointer; }
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) { border-bottom-color:var(--lr-accent); }
+[data-testid="stRadio"] [role="radiogroup"] label > div:first-child { position:absolute; opacity:0; width:1px; height:1px; overflow:hidden; }
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p { color:var(--lr-accent); font-weight:650; }
+[data-testid="stRadio"] [role="radiogroup"] label:focus-within { outline:2px solid var(--lr-accent); outline-offset:3px; }
+.calibration-legend { display:flex; flex-wrap:wrap; align-items:center; gap:7px 11px; font-size:12px; color:var(--lr-muted); }
+.calibration-ideal-key,.calibration-model-key { display:inline-block; width:23px; height:0; border-top:2px dashed var(--lr-muted); }
+.calibration-model-key { border-top:3px solid var(--lr-accent); border-radius:2px; }
+@media(max-width:600px) { [data-testid="stRadio"] [role="radiogroup"] { gap:14px; } }

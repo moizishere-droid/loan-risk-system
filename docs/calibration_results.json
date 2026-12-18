@@ -1,0 +1,364 @@
+{
+  "model_revision": "e88361359d328d6de6617b5890bcf044200b8163",
+  "model": "cls_LightGBM.onnx",
+  "assessment": "recorded-rate classifier on the fixed labelled held-out split",
+  "reports": {
+    "5": {
+      "status": "ready",
+      "source": "holdout",
+      "workflow": "classifier_recorded_rate",
+      "generated_at": "2026-12-18T08:41:03+00:00",
+      "rows": 4865,
+      "bin_count": 5,
+      "brier_score": 0.05526503500191461,
+      "ece": 0.024968054924324894,
+      "mean_prediction": 0.24387864074138552,
+      "observed_default_rate": 0.21891058581706063,
+      "bands": [
+        {
+          "lower": 0.0,
+          "upper": 0.2,
+          "count": 3413,
+          "defaults": 132,
+          "mean_prediction": 0.04264180961676507,
+          "observed_default_rate": 0.03867565191913273,
+          "gap": -0.003966157697632346
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "count": 400,
+          "defaults": 70,
+          "mean_prediction": 0.2873166008293629,
+          "observed_default_rate": 0.175,
+          "gap": -0.1123166008293629
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "count": 154,
+          "defaults": 41,
+          "mean_prediction": 0.4849397284643991,
+          "observed_default_rate": 0.2662337662337662,
+          "gap": -0.21870596223063288
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.8,
+          "count": 109,
+          "defaults": 48,
+          "mean_prediction": 0.6847477101404732,
+          "observed_default_rate": 0.44036697247706424,
+          "gap": -0.24438073766340895
+        },
+        {
+          "lower": 0.8,
+          "upper": 1.0,
+          "count": 789,
+          "defaults": 774,
+          "mean_prediction": 0.9843957313868785,
+          "observed_default_rate": 0.9809885931558935,
+          "gap": -0.0034071382309850407
+        }
+      ]
+    },
+    "10": {
+      "status": "ready",
+      "source": "holdout",
+      "workflow": "classifier_recorded_rate",
+      "generated_at": "2026-12-18T08:41:03+00:00",
+      "rows": 4865,
+      "bin_count": 10,
+      "brier_score": 0.05526503500191461,
+      "ece": 0.02810493924512404,
+      "mean_prediction": 0.24387864074138552,
+      "observed_default_rate": 0.21891058581706063,
+      "bands": [
+        {
+          "lower": 0.0,
+          "upper": 0.1,
+          "count": 2926,
+          "defaults": 81,
+          "mean_prediction": 0.025868330092276928,
+          "observed_default_rate": 0.027682843472317156,
+          "gap": 0.0018145133800402287
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 487,
+          "defaults": 51,
+          "mean_prediction": 0.14342045661605116,
+          "observed_default_rate": 0.10472279260780287,
+          "gap": -0.038697664008248284
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 241,
+          "defaults": 38,
+          "mean_prediction": 0.24645154159593385,
+          "observed_default_rate": 0.15767634854771784,
+          "gap": -0.08877519304821602
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 159,
+          "defaults": 32,
+          "mean_prediction": 0.3492567220573905,
+          "observed_default_rate": 0.20125786163522014,
+          "gap": -0.14799886042217036
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 91,
+          "defaults": 19,
+          "mean_prediction": 0.4458655420240465,
+          "observed_default_rate": 0.2087912087912088,
+          "gap": -0.2370743332328377
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 63,
+          "defaults": 22,
+          "mean_prediction": 0.5413802199893527,
+          "observed_default_rate": 0.3492063492063492,
+          "gap": -0.19217387078300352
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 67,
+          "defaults": 27,
+          "mean_prediction": 0.6446103729418854,
+          "observed_default_rate": 0.40298507462686567,
+          "gap": -0.24162529831501972
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 42,
+          "defaults": 21,
+          "mean_prediction": 0.7487763194810777,
+          "observed_default_rate": 0.5,
+          "gap": -0.2487763194810777
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 40,
+          "defaults": 29,
+          "mean_prediction": 0.8502359256148339,
+          "observed_default_rate": 0.725,
+          "gap": -0.12523592561483388
+        },
+        {
+          "lower": 0.9,
+          "upper": 1.0,
+          "count": 749,
+          "defaults": 745,
+          "mean_prediction": 0.9915604740182293,
+          "observed_default_rate": 0.9946595460614153,
+          "gap": 0.0030990720431859353
+        }
+      ]
+    },
+    "20": {
+      "status": "ready",
+      "source": "holdout",
+      "workflow": "classifier_recorded_rate",
+      "generated_at": "2026-12-18T08:41:03+00:00",
+      "rows": 4865,
+      "bin_count": 20,
+      "brier_score": 0.05526503500191461,
+      "ece": 0.02912216230629648,
+      "mean_prediction": 0.24387864074138552,
+      "observed_default_rate": 0.21891058581706063,
+      "bands": [
+        {
+          "lower": 0.0,
+          "upper": 0.05,
+          "count": 2321,
+          "defaults": 40,
+          "mean_prediction": 0.013880369992977275,
+          "observed_default_rate": 0.017233950883239983,
+          "gap": 0.0033535808902627074
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "count": 605,
+          "defaults": 41,
+          "mean_prediction": 0.07185850429140832,
+          "observed_default_rate": 0.06776859504132231,
+          "gap": -0.00408990925008601
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.15,
+          "count": 290,
+          "defaults": 29,
+          "mean_prediction": 0.12285856953982649,
+          "observed_default_rate": 0.1,
+          "gap": -0.022858569539826484
+        },
+        {
+          "lower": 0.15,
+          "upper": 0.2,
+          "count": 197,
+          "defaults": 22,
+          "mean_prediction": 0.17368922439323464,
+          "observed_default_rate": 0.1116751269035533,
+          "gap": -0.06201409748968134
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.25,
+          "count": 130,
+          "defaults": 20,
+          "mean_prediction": 0.2239284547475668,
+          "observed_default_rate": 0.15384615384615385,
+          "gap": -0.07008230090141296
+        },
+        {
+          "lower": 0.25,
+          "upper": 0.3,
+          "count": 111,
+          "defaults": 18,
+          "mean_prediction": 0.27282993159852587,
+          "observed_default_rate": 0.16216216216216217,
+          "gap": -0.1106677694363637
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.35,
+          "count": 82,
+          "defaults": 17,
+          "mean_prediction": 0.323466346031282,
+          "observed_default_rate": 0.2073170731707317,
+          "gap": -0.1161492728605503
+        },
+        {
+          "lower": 0.35,
+          "upper": 0.4,
+          "count": 77,
+          "defaults": 15,
+          "mean_prediction": 0.3767217978254541,
+          "observed_default_rate": 0.19480519480519481,
+          "gap": -0.1819166030202593
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.45,
+          "count": 51,
+          "defaults": 9,
+          "mean_prediction": 0.42239825515186086,
+          "observed_default_rate": 0.17647058823529413,
+          "gap": -0.24592766691656673
+        },
+        {
+          "lower": 0.45,
+          "upper": 0.5,
+          "count": 40,
+          "defaults": 10,
+          "mean_prediction": 0.47578633278608323,
+          "observed_default_rate": 0.25,
+          "gap": -0.22578633278608323
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.55,
+          "count": 41,
+          "defaults": 12,
+          "mean_prediction": 0.5223649652992807,
+          "observed_default_rate": 0.2926829268292683,
+          "gap": -0.2296820384700124
+        },
+        {
+          "lower": 0.55,
+          "upper": 0.6,
+          "count": 22,
+          "defaults": 10,
+          "mean_prediction": 0.576817740093578,
+          "observed_default_rate": 0.45454545454545453,
+          "gap": -0.12227228554812347
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.65,
+          "count": 36,
+          "defaults": 12,
+          "mean_prediction": 0.6199221991830401,
+          "observed_default_rate": 0.3333333333333333,
+          "gap": -0.28658886584970683
+        },
+        {
+          "lower": 0.65,
+          "upper": 0.7,
+          "count": 31,
+          "defaults": 15,
+          "mean_prediction": 0.6732805102102218,
+          "observed_default_rate": 0.4838709677419355,
+          "gap": -0.18940954246828634
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.75,
+          "count": 21,
+          "defaults": 12,
+          "mean_prediction": 0.7255736958412897,
+          "observed_default_rate": 0.5714285714285714,
+          "gap": -0.15414512441271833
+        },
+        {
+          "lower": 0.75,
+          "upper": 0.8,
+          "count": 21,
+          "defaults": 9,
+          "mean_prediction": 0.7719789431208656,
+          "observed_default_rate": 0.42857142857142855,
+          "gap": -0.343407514549437
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.85,
+          "count": 21,
+          "defaults": 13,
+          "mean_prediction": 0.8293430833589464,
+          "observed_default_rate": 0.6190476190476191,
+          "gap": -0.21029546431132728
+        },
+        {
+          "lower": 0.85,
+          "upper": 0.9,
+          "count": 19,
+          "defaults": 16,
+          "mean_prediction": 0.8733280144239727,
+          "observed_default_rate": 0.8421052631578947,
+          "gap": -0.031222751266077986
+        },
+        {
+          "lower": 0.9,
+          "upper": 0.95,
+          "count": 36,
+          "defaults": 34,
+          "mean_prediction": 0.9275791909959581,
+          "observed_default_rate": 0.9444444444444444,
+          "gap": 0.016865253448486328
+        },
+        {
+          "lower": 0.95,
+          "upper": 1.0,
+          "count": 713,
+          "defaults": 711,
+          "mean_prediction": 0.9947909455312753,
+          "observed_default_rate": 0.9971949509116409,
+          "gap": 0.0024040053803655592
+        }
+      ]
+    }
+  }
+}

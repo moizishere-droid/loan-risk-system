@@ -26,7 +26,7 @@ The current challenger benchmark includes Histogram Gradient Boosting, Extra Tre
 | Existing Loan | Enter the assigned loan rate along with the other inputs. The API uses that rate for default scoring and segmentation and returns classification explanations. |
 | Applicant Profile | Search an exact CNIC to see session-specific visit totals and the latest saved visit, including its inputs, result and model explanations. |
 | Bank Assessment History | Search an exact CNIC to see current-workspace assessment summaries with time, model decision, probability and rate. |
-| Model Monitoring | Manually compare a scoped batch with the pinned training reference; use clearly labeled demo sources if there are too few profiles. |
+| Model Monitoring | Manually compare a scoped batch with the pinned training reference; use labeled demo sources if there are too few profiles. The separate calibration tab assesses recorded-rate classifier probabilities on the labelled test set. |
 
 FastAPI validates the input, normalizes prediction CNICs, recomputes the loan-to-income ratio, applies task-specific features and saves the scoped applicant, prediction, inputs and explanations in one transaction. The displayed approval or rejection is a demo recommendation based on the cutoff. A false negative means a loan that actually defaulted scored below the cutoff. Lowering the cutoff can catch more defaults while flagging more loans that would repay. SHAP describes contributions to the model output. The two GMM segments have modest separation and describe relative borrower profiles. [API report](16_api_report.md) · [Frontend report](17_frontend_report.md) · [Explainability report](12_model_explainability_report.md)
 
@@ -47,7 +47,7 @@ Both lookup screens display loading messages while fetching data. Saved inputs, 
 
 ## Monitoring and CI/CD
 
-Evidently computes on-demand aggregate input drift; GitHub Actions gates the optional automatic Space upload on tests and Docker build. See [MLOps setup](MLOPS_SETUP.md). No real outcome labels are available for actual model performance monitoring.
+Evidently computes on-demand aggregate input drift; GitHub Actions gates the optional automatic Space upload on tests and Docker build. The calibration tab uses the fixed labelled test split, not current applicant records; no live outcome labels are available for actual performance monitoring. See [MLOps setup](MLOPS_SETUP.md) and [probability calibration](20_probability_calibration_report.md).
 
 ## ONNX and SHAP runtime
 

@@ -15,7 +15,8 @@ def read_manifest():
     return json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
 
 
-MONITORING_DATA = {'data/splits/X_train_cls.csv', 'data/splits/X_test_cls.csv'}
+MONITORING_DATA = {'data/splits/X_train_cls.csv', 'data/splits/X_test_cls.csv',
+                   'data/splits/y_test_cls.csv'}
 FILES=[(p,p) for p,metadata in read_manifest()['files'].items()
        if metadata['source']=='hub' or p in MONITORING_DATA]
 

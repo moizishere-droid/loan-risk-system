@@ -39,7 +39,7 @@ $py = '.\.venv\Scripts\python.exe'
 & $py checks/smoke_single_space.py
 ```
 
-Expected: 33 tests including the real Evidently check after dependencies are installed; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence and read-only history pass on a temporary database. The smoke check uses free ports and does not write to Neon.
+Expected: 39 tests including the real Evidently check after dependencies are installed; 16 notebook/source matches; evaluation assertions pass; both real-model workflows, persistence, read-only history and actual held-out probability calibration pass on a temporary database. The smoke check uses free ports and does not write to Neon.
 
 Your existing `.env` is private and was preserved. It needs `HF_TOKEN` with write access to your model repository and Space, and your PostgreSQL `DATABASE_URL`. Review/edit it locally if necessary:
 
